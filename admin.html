@@ -12,7 +12,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=15" />
+  <link rel="stylesheet" href="styles.css?v=16" />
 </head>
 <body class="admin-page">
   <header class="site-header">
@@ -64,6 +64,17 @@
 
       <div class="stat-grid" id="statGrid"></div>
 
+      <div class="dash-panel master-panel" id="masterPanel">
+        <div class="master-head">
+          <div>
+            <h3 class="panel-title">🤖 AI मास्टर रिपोर्ट</h3>
+            <p class="master-info" id="masterInfo">-</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btnMasterNew">+ अभी मास्टर रिपोर्ट बनाएँ</button>
+        </div>
+        <div class="master-list" id="masterList"></div>
+      </div>
+
       <div class="dash-columns">
         <div>
           <div class="dash-panel">
@@ -113,7 +124,7 @@
                     <th>जनपद</th>
                     <th>संवर्ग</th>
                     <th>सबमिट समय</th>
-                    <th>PDF</th>
+                    <th>रिपोर्ट</th>
                   </tr>
                 </thead>
                 <tbody id="resultBody"></tbody>
@@ -154,8 +165,8 @@
   <div class="overlay hidden" id="adminOverlay">
     <div class="overlay-card">
       <div class="spinner"></div>
-      <h3>डेटा लोड हो रहा है...</h3>
-      <p>कृपया प्रतीक्षा करें।</p>
+      <h3 id="overlayTitle">डेटा लोड हो रहा है...</h3>
+      <p id="overlayText">कृपया प्रतीक्षा करें।</p>
     </div>
   </div>
 
@@ -164,6 +175,6 @@
   </footer>
 
   <script src="config.js?v=14"></script>
-  <script src="admin.js?v=15"></script>
+  <script src="admin.js?v=16"></script>
 </body>
 </html>

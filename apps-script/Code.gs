@@ -7,16 +7,22 @@
  *                      emails PDF to participant, appends a row to the Sheet.
  *   aiReview         - AI quality check of the written sections (used on the Preview screen).
  *   adminLogin       - username/password -> signed session token.
- *   adminList        - all submissions for the admin dashboard (token required).
+ *   adminList        - all submissions and master reports for the admin dashboard (token required).
+ *   masterReport     - AI master report (Gemini) from the reports the admin filtered (token required).
+ *
+ * Daily trigger: dailyMasterReport (Triggers → Add Trigger → Time-driven → Day timer → 10am to 11am)
+ *   builds a master report from all reports when new reports came in since the last one.
  *
  * Secrets live in Project Settings -> Script Properties (never in code):
  *   ADMIN_USERNAME, ADMIN_PASSWORD   admin dashboard login
  *   GROQ_API_KEY                     AI quality check via Groq (recommended)
  *   ANTHROPIC_API_KEY                optional alternative AI provider (Claude)
  *   GROQ_MODEL                       optional: override the Groq model
+ *   GEMINI_API_KEY                   AI master report via Gemini
+ *   GEMINI_MODEL                     optional: override the Gemini model
  */
 
-const BACKEND_VERSION = "2.3.0";
+const BACKEND_VERSION = "2.4.0";
 
 const CONFIG = {
   // Sheet name inside the bound Google Spreadsheet (or specify SPREADSHEET_ID below)
@@ -46,6 +52,14 @@ const CONFIG = {
   // PDF header: logo (fetched once, then cached) and the office line under it
   REPORT_LOGO_URL: "https://alokkmohan.github.io/DPTTraining/assets/samagra-shiksha-logo.jpg",
   REPORT_OFFICE_LINE: "समग्र शिक्षा, लखनऊ (उत्तर प्रदेश)",
+
+  // AI master report (Gemini, key GEMINI_API_KEY): admin button + daily trigger dailyMasterReport
+  MASTER_REPORT_MAX_REPORTS: 400, // newest reports included
+  MASTER_INPUT_MAX_CHARS: 400000, // report text sent to Gemini
+  MASTER_REPORTS_PER_HOUR: 10, // admin button limit
+  MASTER_FOLDER_NAME: "00_Master_Reports", // inside the root Drive folder
+  MASTER_SHEET_NAME: "Master_Reports", // sheet tab listing every master report
+  GEMINI_FALLBACK_MODELS: ["gemini-flash-latest", "gemini-2.5-flash"], // used only if the model list cannot be read
 
   // Quality rules - keep the same numbers as config.js -> QUALITY
   QUALITY: {
@@ -166,7 +180,8 @@ function doGet() {
     version: BACKEND_VERSION,
     features: {
       aiReview: Boolean(CONFIG.AI_REVIEW_ENABLED && getAiProvider_()),
-      adminLogin: isAdminConfigured_()
+      adminLogin: isAdminConfigured_(),
+      masterReport: Boolean(getGeminiKey_())
     },
     timestamp: formatTimestamp_(new Date())
   });
@@ -188,6 +203,7 @@ function doPost(e) {
     if (action === "aiReview") return jsonResponse_(handleAiReview_(data));
     if (action === "adminLogin") return jsonResponse_(handleAdminLogin_(data));
     if (action === "adminList") return jsonResponse_(handleAdminList_(data));
+    if (action === "masterReport") return jsonResponse_(handleMasterReport_(data));
     return jsonResponse_(handleSubmit_(data));
   } catch (err) {
     Logger.log("doPost Error: " + err + "\n" + (err.stack || ""));
@@ -944,7 +960,9 @@ function handleAdminList_(data) {
   return {
     status: "success",
     generatedAt: formatTimestamp_(new Date()),
-    records: readRecords_()
+    records: readRecords_(),
+    masterEnabled: Boolean(getGeminiKey_()),
+    masterReports: readMasterReports_(15)
   };
 }
 
@@ -1058,6 +1076,838 @@ function safeEqual_(a, b) {
     diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
   }
   return diff === 0;
+}
+
+/* ==================== AI MASTER REPORT (Gemini) ==================== */
+
+const MASTER_SHEET_HEADERS = [
+  "बनाने का समय",
+  "प्रकार",
+  "शामिल रिपोर्ट",
+  "पिछली मास्टर रिपोर्ट के बाद नई",
+  "दायरा / फ़िल्टर",
+  "AI मॉडल",
+  "PDF",
+  "Word",
+  "Summary JSON"
+];
+
+/**
+ * Daily trigger. Add once: Apps Script → Triggers → Add Trigger →
+ * function dailyMasterReport → Time-driven → Day timer → 10am to 11am.
+ * Builds a master report from all reports when new ones came in since the last one.
+ */
+function dailyMasterReport() {
+  const records = readRecords_();
+  const lastTotal = Number(PropertiesService.getScriptProperties().getProperty("MASTER_LAST_TOTAL") || 0);
+  const newCount = records.length - lastTotal;
+  if (!records.length || newCount <= 0) {
+    Logger.log("No new reports since the last master report (" + records.length + " in total). Skipped.");
+    return;
+  }
+  const res = buildMasterReport_(records, {
+    kind: "स्वचालित (दैनिक)",
+    scope: "सभी रिपोर्ट",
+    newSinceLast: newCount,
+    isAll: true
+  });
+  Logger.log("Master report ready (" + res.used + " reports): " + res.pdfUrl);
+}
+
+/** Admin dashboard: build a master report now from the reports the admin has filtered. */
+function handleMasterReport_(data) {
+  const session = verifyToken_(String(data.token || ""));
+  if (!session) {
+    return { status: "auth_error", message: "सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।" };
+  }
+  if (!getGeminiKey_()) {
+    return {
+      status: "error",
+      message: "Gemini API key नहीं मिली। Apps Script → Project Settings → Script Properties में GEMINI_API_KEY नाम से key सेव करें।"
+    };
+  }
+  if (!masterCallAllowed_()) {
+    return { status: "error", message: "एक घंटे में अधिकतम " + CONFIG.MASTER_REPORTS_PER_HOUR + " मास्टर रिपोर्ट बन सकती हैं। कुछ देर बाद प्रयास करें।" };
+  }
+
+  const all = readRecords_();
+  const ids = Array.isArray(data.ids) ? data.ids.map(String) : [];
+  const wanted = {};
+  ids.forEach(function (id) { wanted[id] = true; });
+  const selected = ids.length ? all.filter(function (r) { return wanted[r.id]; }) : all;
+  if (!selected.length) {
+    return { status: "error", message: "चुनी गई रिपोर्ट नहीं मिलीं। पेज रिफ्रेश करके पुनः प्रयास करें।" };
+  }
+
+  const isAll = selected.length === all.length;
+  const lastTotal = Number(PropertiesService.getScriptProperties().getProperty("MASTER_LAST_TOTAL") || 0);
+  try {
+    const res = buildMasterReport_(selected, {
+      kind: "मैनुअल (Admin)",
+      scope: isAll ? "सभी रिपोर्ट" : String(data.scope || "फ़िल्टर की गई रिपोर्ट").slice(0, 300),
+      newSinceLast: isAll ? Math.max(0, all.length - lastTotal) : "",
+      isAll: isAll
+    });
+    res.status = "success";
+    return res;
+  } catch (err) {
+    Logger.log("Master report failed: " + err + "\n" + (err.stack || ""));
+    return { status: "error", message: err.message || String(err) };
+  }
+}
+
+function buildMasterReport_(records, meta) {
+  const apiKey = getGeminiKey_();
+  if (!apiKey) throw new Error("Gemini API key नहीं मिली। Script Properties में GEMINI_API_KEY नाम से key सेव करें।");
+
+  const cache = CacheService.getScriptCache();
+  if (cache.get("master_running")) throw new Error("एक मास्टर रिपोर्ट अभी बन रही है। 2-3 मिनट बाद पुनः प्रयास करें।");
+  cache.put("master_running", "1", 420);
+
+  try {
+    const capped = records.slice(0, CONFIG.MASTER_REPORT_MAX_REPORTS); // newest first
+    const input = buildMasterInput_(capped);
+    const used = capped.slice(0, input.used);
+    const stats = masterStats_(used);
+    const ai = callGeminiJson_(masterSystemPrompt_(), input.text, masterSchema_(), apiKey);
+    const report = normalizeMaster_(ai.data, used);
+
+    const info = {
+      createdAt: formatTimestamp_(new Date()),
+      kind: meta.kind,
+      scope: meta.scope,
+      newSinceLast: meta.newSinceLast,
+      model: ai.model,
+      used: used.length,
+      available: records.length
+    };
+    const files = generateMasterReportDoc_(report, stats, info);
+    info.pdfUrl = files.pdfUrl;
+    info.pdfDownloadUrl = files.pdfDownloadUrl;
+    info.docxUrl = files.docxUrl;
+    saveMasterRow_(info, stats, report);
+
+    if (meta.isAll) {
+      PropertiesService.getScriptProperties().setProperty("MASTER_LAST_TOTAL", String(records.length));
+    }
+    info.stats = stats;
+    info.report = report;
+    return info;
+  } finally {
+    cache.remove("master_running");
+  }
+}
+
+function getGeminiKey_() {
+  const props = PropertiesService.getScriptProperties();
+  const direct = props.getProperty("GEMINI_API_KEY");
+  if (direct && direct.trim()) return direct.trim();
+  // Accept other spellings such as GEMINI_KEY or Gemini_API
+  const all = props.getProperties();
+  const name = Object.keys(all).filter(function (k) {
+    return /gemini/i.test(k) && !/model/i.test(k) && String(all[k] || "").trim();
+  })[0];
+  return name ? String(all[name]).trim() : "";
+}
+
+function masterCallAllowed_() {
+  const cache = CacheService.getScriptCache();
+  const key = "master_calls_" + Utilities.formatDate(new Date(), "UTC", "yyyyMMddHH");
+  const n = Number(cache.get(key) || 0);
+  if (n >= CONFIG.MASTER_REPORTS_PER_HOUR) return false;
+  cache.put(key, String(n + 1), 3700);
+  return true;
+}
+
+/** Report text for Gemini. Names, email and mobile are not sent: reports go as R1, R2, ... */
+function buildMasterInput_(records) {
+  const FIELD_MAX = 700;
+  const clip = function (s) {
+    s = String(s == null ? "" : s).replace(/\s+/g, " ").trim();
+    if (!s) return "-";
+    return s.length > FIELD_MAX ? s.slice(0, FIELD_MAX) + "…" : s;
+  };
+  const joinList = function (v, fallback) {
+    if (!Array.isArray(v)) return fallback;
+    return v.filter(function (x) { return String(x || "").trim(); }).join("; ");
+  };
+
+  const blocks = [];
+  let size = 0;
+  for (let i = 0; i < records.length; i++) {
+    const r = records[i];
+    const d = r.data || {};
+    const t = r.text || {};
+    const plan = Array.isArray(d.actionPlan)
+      ? d.actionPlan
+          .map(function (a) {
+            return [a.activity, a.strategy, a.timeline, a.output].filter(function (x) { return String(x || "").trim(); }).join(" / ");
+          })
+          .filter(Boolean)
+          .join("; ")
+      : t.actionPlan;
+    const block = [
+      "[R" + (i + 1) + "] जनपद: " + (r.district || "-") + " | पदनाम: " + (r.designation || "-") +
+        " | संवर्ग: " + (r.wing || "-") + " | प्रशिक्षण: " + (r.trainingName || "-"),
+      "उद्देश्य: " + clip(d.objectives || t.objectives),
+      "प्रमुख कौशल: " + clip(joinList(d.keySkills, t.keySkills)),
+      "व्यावहारिक उपयोग: " + clip(joinList(d.practicalApplication, t.practicalApplication)),
+      "कार्ययोजना: " + clip(plan),
+      "लाभार्थी: " + clip(d.beneficiaries || t.beneficiaries),
+      "अपेक्षित परिणाम: " + clip(joinList(d.expectedOutcomes, t.expectedOutcomes)),
+      "अनुभव एवं सुझाव: " + clip(d.experience || t.experience)
+    ].join("\n");
+    if (blocks.length && size + block.length > CONFIG.MASTER_INPUT_MAX_CHARS) break;
+    blocks.push(block);
+    size += block.length + 2;
+  }
+  return { used: blocks.length, text: "कुल " + blocks.length + " रिपोर्ट:\n\n" + blocks.join("\n\n") };
+}
+
+function masterStats_(records) {
+  const tally = function (key) {
+    const m = {};
+    records.forEach(function (r) {
+      const k = String(r[key] || "").trim() || "-";
+      m[k] = (m[k] || 0) + 1;
+    });
+    return Object.keys(m)
+      .map(function (k) { return { name: k, count: m[k] }; })
+      .sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name); });
+  };
+  let basic = 0;
+  let secondary = 0;
+  records.forEach(function (r) {
+    const w = String(r.wing || "");
+    if (w.indexOf("माध्यमिक") !== -1 || /secondary/i.test(w)) secondary++;
+    else if (w.indexOf("बेसिक") !== -1 || /basic/i.test(w)) basic++;
+  });
+  return {
+    total: records.length,
+    basic: basic,
+    secondary: secondary,
+    districts: tally("district"),
+    designations: tally("designation"),
+    trainings: tally("trainingName"),
+    firstSubmitted: records.length ? records[records.length - 1].timestamp : "",
+    lastSubmitted: records.length ? records[0].timestamp : ""
+  };
+}
+
+function masterSystemPrompt_() {
+  return [
+    "You prepare a consolidated master report for the Samagra Shiksha state office, Uttar Pradesh, from post-training reports written by education officers (Basic and Secondary education).",
+    "",
+    "Write every text value in clear, formal Hindi (Devanagari) as used in Indian government reports. Keep technical terms, scheme names and proper nouns as they are (for example FLN, NIPUN, PFMS, KGBV). Do not use em dashes.",
+    "",
+    "Rules:",
+    "- Use only what the reports say. Do not invent facts, numbers, places or names.",
+    "- Each report is labelled R1, R2, ... with its district, designation and training. Merge similar points into one theme; reportCount is how many reports mention that theme.",
+    "- Leave out reports with no meaningful content (such as \"test\", \"ok\", random letters, or text unrelated to the training). List their labels in insufficientReports. Do not judge or rank officers in any other way.",
+    "- districtHighlights: one entry for each district that has at least one meaningful report, saying in 1-2 sentences what officers there learned and plan to do.",
+    "- notableExamples: up to 6 specific, practical ideas from individual reports, each with its report label.",
+    "- recommendations: practical next steps for the state office, based on patterns across the reports.",
+    "- Keep each detail to 1-2 sentences. Each list has at most 8 items, most common first.",
+    "- executiveSummary: 120 to 200 words."
+  ].join("\n");
+}
+
+function masterSchema_() {
+  const S = { type: "STRING" };
+  const I = { type: "INTEGER" };
+  const theme = {
+    type: "OBJECT",
+    properties: { theme: S, detail: S, reportCount: I },
+    required: ["theme", "detail", "reportCount"]
+  };
+  return {
+    type: "OBJECT",
+    properties: {
+      executiveSummary: S,
+      districtHighlights: {
+        type: "ARRAY",
+        items: { type: "OBJECT", properties: { district: S, highlights: S }, required: ["district", "highlights"] }
+      },
+      keyLearnings: { type: "ARRAY", items: theme },
+      practicalApplications: { type: "ARRAY", items: theme },
+      actionPlanThemes: {
+        type: "ARRAY",
+        items: {
+          type: "OBJECT",
+          properties: { activity: S, strategy: S, timeline: S, expectedOutput: S, reportCount: I },
+          required: ["activity", "strategy", "timeline", "expectedOutput", "reportCount"]
+        }
+      },
+      beneficiaries: {
+        type: "ARRAY",
+        items: { type: "OBJECT", properties: { group: S, reportCount: I }, required: ["group", "reportCount"] }
+      },
+      expectedOutcomes: { type: "ARRAY", items: theme },
+      trainingFeedback: { type: "ARRAY", items: S },
+      suggestions: { type: "ARRAY", items: S },
+      recommendations: { type: "ARRAY", items: S },
+      notableExamples: {
+        type: "ARRAY",
+        items: { type: "OBJECT", properties: { report: S, point: S }, required: ["report", "point"] }
+      },
+      insufficientReports: { type: "ARRAY", items: S }
+    },
+    required: [
+      "executiveSummary",
+      "districtHighlights",
+      "keyLearnings",
+      "practicalApplications",
+      "actionPlanThemes",
+      "beneficiaries",
+      "expectedOutcomes",
+      "trainingFeedback",
+      "suggestions",
+      "recommendations",
+      "notableExamples",
+      "insufficientReports"
+    ]
+  };
+}
+
+/** Cleans Gemini's JSON and maps report labels (R3) back to officer names. */
+function normalizeMaster_(p, used) {
+  p = p || {};
+  const str = function (v) {
+    return String(v == null ? "" : v).replace(/\s*[\u2014\u2013]\s*/g, ", ").trim();
+  };
+  const count = function (v) {
+    return Math.min(used.length, Math.max(0, Math.round(Number(v) || 0)));
+  };
+  const list = function (v, n) {
+    return (Array.isArray(v) ? v : []).slice(0, n);
+  };
+  const refIndex = function (v) {
+    const m = String(v || "").match(/\d+/);
+    const i = m ? Number(m[0]) - 1 : -1;
+    return i >= 0 && i < used.length ? i : -1;
+  };
+  const person = function (i) {
+    const r = used[i];
+    return { name: r.participantName || "-", district: r.district || "-", designation: r.designation || "" };
+  };
+  const theme = function (t) {
+    t = t || {};
+    return { theme: str(t.theme), detail: str(t.detail), reportCount: count(t.reportCount) };
+  };
+  const hasTheme = function (t) { return t.theme || t.detail; };
+
+  const seen = {};
+  const insufficient = list(p.insufficientReports, 500)
+    .map(refIndex)
+    .filter(function (i) {
+      if (i < 0 || seen[i]) return false;
+      seen[i] = true;
+      return true;
+    })
+    .map(person);
+
+  return {
+    executiveSummary: str(p.executiveSummary),
+    districtHighlights: list(p.districtHighlights, 80)
+      .map(function (d) { return { district: str(d && d.district), highlights: str(d && d.highlights) }; })
+      .filter(function (d) { return d.district && d.highlights; }),
+    keyLearnings: list(p.keyLearnings, 10).map(theme).filter(hasTheme),
+    practicalApplications: list(p.practicalApplications, 10).map(theme).filter(hasTheme),
+    actionPlanThemes: list(p.actionPlanThemes, 10)
+      .map(function (a) {
+        a = a || {};
+        return {
+          activity: str(a.activity),
+          strategy: str(a.strategy),
+          timeline: str(a.timeline),
+          expectedOutput: str(a.expectedOutput),
+          reportCount: count(a.reportCount)
+        };
+      })
+      .filter(function (a) { return a.activity; }),
+    beneficiaries: list(p.beneficiaries, 10)
+      .map(function (b) { return { group: str(b && b.group), reportCount: count(b && b.reportCount) }; })
+      .filter(function (b) { return b.group; }),
+    expectedOutcomes: list(p.expectedOutcomes, 10).map(theme).filter(hasTheme),
+    trainingFeedback: list(p.trainingFeedback, 10).map(str).filter(Boolean),
+    suggestions: list(p.suggestions, 10).map(str).filter(Boolean),
+    recommendations: list(p.recommendations, 10).map(str).filter(Boolean),
+    notableExamples: list(p.notableExamples, 8)
+      .map(function (e) {
+        const i = refIndex(e && e.report);
+        if (i < 0) return null;
+        const who = person(i);
+        return { name: who.name, district: who.district, designation: who.designation, point: str(e.point) };
+      })
+      .filter(function (e) { return e && e.point; }),
+    insufficient: insufficient
+  };
+}
+
+/* ---------- Gemini API ---------- */
+
+function callGeminiJson_(systemText, userText, schema, apiKey) {
+  const models = geminiModels_(apiKey);
+  let lastErr = "";
+  for (let i = 0; i < models.length && i < 3; i++) {
+    const model = models[i];
+    let resp;
+    try {
+      resp = UrlFetchApp.fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
+        {
+          method: "post",
+          contentType: "application/json",
+          headers: { "x-goog-api-key": apiKey },
+          muteHttpExceptions: true,
+          payload: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemText }] },
+            contents: [{ role: "user", parts: [{ text: userText }] }],
+            generationConfig: {
+              responseMimeType: "application/json",
+              responseSchema: schema,
+              temperature: 0.4,
+              maxOutputTokens: 32768
+            }
+          })
+        }
+      );
+    } catch (err) {
+      lastErr = model + ": " + err;
+      Logger.log("Gemini request failed: " + lastErr);
+      continue;
+    }
+
+    const code = resp.getResponseCode();
+    const body = resp.getContentText();
+    if (code === 200) {
+      try {
+        const json = JSON.parse(body);
+        const cand = (json.candidates || [])[0];
+        if (!cand || !cand.content) {
+          lastErr = model + ": no answer (" + JSON.stringify(json.promptFeedback || {}).slice(0, 120) + ")";
+          continue;
+        }
+        const text = (cand.content.parts || [])
+          .filter(function (part) { return part.text && !part.thought; })
+          .map(function (part) { return part.text; })
+          .join("");
+        const cleaned = text.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "");
+        return { model: model, data: JSON.parse(cleaned) };
+      } catch (parseErr) {
+        lastErr = model + ": answer could not be read";
+        Logger.log("Gemini parse error (" + model + "): " + parseErr);
+        continue;
+      }
+    }
+
+    lastErr = model + ": HTTP " + code;
+    Logger.log("Gemini HTTP " + code + " (" + model + "): " + body.slice(0, 400));
+    if (code === 401 || code === 403 || (code === 400 && /API[_ ]?key/i.test(body))) {
+      throw new Error("Gemini API key मान्य नहीं है। Script Properties में GEMINI_API_KEY जाँचें।");
+    }
+  }
+  throw new Error("Gemini से मास्टर रिपोर्ट नहीं बन सकी (" + lastErr + ")। कुछ देर बाद पुनः प्रयास करें।");
+}
+
+/**
+ * Newest fast Gemini models that this key can use, from the API's own model list
+ * (cached 6 hours). Script Property GEMINI_MODEL overrides the choice.
+ */
+function geminiModels_(apiKey) {
+  const override = PropertiesService.getScriptProperties().getProperty("GEMINI_MODEL");
+  if (override && override.trim()) return [override.trim()];
+
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get("gemini_models_v1");
+  if (cached) {
+    try {
+      return JSON.parse(cached);
+    } catch (_) {}
+  }
+
+  let names = [];
+  try {
+    const resp = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000", {
+      headers: { "x-goog-api-key": apiKey },
+      muteHttpExceptions: true
+    });
+    if (resp.getResponseCode() === 200) {
+      names = (JSON.parse(resp.getContentText()).models || [])
+        .filter(function (m) { return (m.supportedGenerationMethods || []).indexOf("generateContent") !== -1; })
+        .map(function (m) { return String(m.name || "").replace(/^models\//, ""); });
+    } else {
+      Logger.log("Gemini model list HTTP " + resp.getResponseCode());
+    }
+  } catch (err) {
+    Logger.log("Gemini model list failed: " + err);
+  }
+
+  const ranked = rankGeminiModels_(names);
+  if (ranked.length) {
+    cache.put("gemini_models_v1", JSON.stringify(ranked), 21600);
+    return ranked;
+  }
+  return CONFIG.GEMINI_FALLBACK_MODELS.slice();
+}
+
+/** Flash before Pro before Lite; within each, newest version first and stable before preview. */
+function rankGeminiModels_(names) {
+  const skip = /(embed|tts|image|vision|audio|live|native|robotics|computer|aqa|learnlm|nano|gemma|tuning|thinking-exp)/i;
+  return names
+    .filter(function (n) { return /^gemini-\d/.test(n) && !skip.test(n); })
+    .map(function (n) {
+      const v = parseFloat((n.match(/^gemini-(\d+(?:\.\d+)?)/) || [])[1]) || 0;
+      const tier = /lite/.test(n) ? 2 : /flash/.test(n) ? 0 : /pro/.test(n) ? 1 : 3;
+      const preview = /preview|exp/.test(n) ? 1 : 0;
+      return { n: n, v: v, tier: tier, preview: preview };
+    })
+    .filter(function (m) { return m.tier < 3; })
+    .sort(function (a, b) {
+      return a.tier - b.tier || b.v - a.v || a.preview - b.preview || a.n.length - b.n.length;
+    })
+    .map(function (m) { return m.n; })
+    .slice(0, 5);
+}
+
+/* ---------- master report document ---------- */
+
+function generateMasterReportDoc_(report, stats, info) {
+  const stamp = Utilities.formatDate(new Date(), CONFIG.TIMEZONE, "yyyyMMdd_HHmm");
+  const docTitle = "AI_Master_Report_" + stamp + "_" + stats.total + "_reports";
+  const doc = DocumentApp.create(docTitle);
+  const body = doc.getBody();
+  setupA4_(body);
+  const F = "Noto Sans Devanagari";
+
+  addReportHeader_(
+    body,
+    F,
+    "तैयार: " + info.createdAt + "  |  " + info.kind,
+    "AI मास्टर रिपोर्ट (MASTER REPORT)",
+    "प्रशिक्षण उपरांत अधिकारियों द्वारा प्रस्तुत रिपोर्टों का समेकित विश्लेषण"
+  );
+
+  addHeading_(body, "रिपोर्ट का दायरा (Scope)", F);
+  addKeyValueTable_(body, masterScopeRows_(stats, info), F);
+  addDesc_(body, "यह रिपोर्ट AI (" + info.model + ") द्वारा अधिकारियों की रिपोर्टों से तैयार की गई है। किसी निर्णय से पहले मूल रिपोर्ट अवश्य देखें।", F);
+
+  const themeRows = function (list) {
+    return list.map(function (t, i) { return [String(i + 1), t.theme, t.detail, String(t.reportCount)]; });
+  };
+  const themeHead = ["क्र.", "विषय", "विवरण", "रिपोर्ट"];
+  const themeWidths = [30, 130, 290, 57];
+
+  addHeading_(body, "1. सारांश (Executive Summary)", F);
+  addBoxedText_(body, report.executiveSummary || "-", F);
+
+  addHeading_(body, "2. प्रतिभागिता विवरण (Participation)", F);
+  addDesc_(body, "जनपद-वार प्राप्त रिपोर्ट", F);
+  const districtPairs = [];
+  for (let i = 0; i < stats.districts.length; i += 2) {
+    const a = stats.districts[i];
+    const b = stats.districts[i + 1];
+    districtPairs.push([a.name, String(a.count), b ? b.name : "", b ? String(b.count) : ""]);
+  }
+  addDataTable_(body, ["जनपद", "रिपोर्ट", "जनपद", "रिपोर्ट"], districtPairs, [190, 63.5, 190, 63.5], F);
+  addDesc_(body, "पदनाम-वार प्राप्त रिपोर्ट", F);
+  addDataTable_(
+    body,
+    ["पदनाम", "रिपोर्ट"],
+    stats.designations.map(function (d) { return [d.name, String(d.count)]; }),
+    [420, 87],
+    F
+  );
+
+  addHeading_(body, "3. जनपद-वार मुख्य बिंदु (District Highlights)", F);
+  addDataTable_(
+    body,
+    ["जनपद", "मुख्य बिंदु"],
+    report.districtHighlights.map(function (d) { return [d.district, d.highlights]; }),
+    [120, 387],
+    F
+  );
+
+  addHeading_(body, "4. प्रशिक्षण से प्राप्त प्रमुख सीख एवं कौशल (Key Learnings)", F);
+  addDataTable_(body, themeHead, themeRows(report.keyLearnings), themeWidths, F);
+
+  addHeading_(body, "5. कार्यक्षेत्र में व्यावहारिक उपयोग (Practical Application)", F);
+  addDataTable_(body, themeHead, themeRows(report.practicalApplications), themeWidths, F);
+
+  addHeading_(body, "6. प्रस्तावित कार्ययोजनाएँ (Action Plans)", F);
+  addDataTable_(
+    body,
+    ["क्र.", "गतिविधि", "रणनीति", "समय-सीमा", "अपेक्षित आउटपुट", "रिपोर्ट"],
+    report.actionPlanThemes.map(function (a, i) {
+      return [String(i + 1), a.activity, a.strategy, a.timeline, a.expectedOutput, String(a.reportCount)];
+    }),
+    [28, 105, 135, 72, 117, 50],
+    F
+  );
+
+  addHeading_(body, "7. संभावित लाभार्थी (Target Beneficiaries)", F);
+  addDataTable_(
+    body,
+    ["लाभार्थी समूह", "रिपोर्ट"],
+    report.beneficiaries.map(function (b) { return [b.group, String(b.reportCount)]; }),
+    [420, 87],
+    F
+  );
+
+  addHeading_(body, "8. अपेक्षित परिणाम एवं प्रभाव (Expected Outcomes)", F);
+  addDataTable_(body, themeHead, themeRows(report.expectedOutcomes), themeWidths, F);
+
+  addHeading_(body, "9. प्रशिक्षण के प्रति अधिकारियों की प्रतिक्रिया (Training Feedback)", F);
+  addNumberedParagraphs_(body, report.trainingFeedback, F);
+
+  addHeading_(body, "10. भविष्य के प्रशिक्षण हेतु सुझाव (Suggestions)", F);
+  addNumberedParagraphs_(body, report.suggestions, F);
+
+  addHeading_(body, "11. राज्य कार्यालय हेतु अनुशंसाएँ (Recommendations)", F);
+  addNumberedParagraphs_(body, report.recommendations, F);
+
+  addHeading_(body, "12. उल्लेखनीय उदाहरण (Notable Examples)", F);
+  addDataTable_(
+    body,
+    ["अधिकारी", "जनपद", "उल्लेखनीय बिंदु"],
+    report.notableExamples.map(function (e) {
+      return [e.name + (e.designation ? "\n" + e.designation : ""), e.district, e.point];
+    }),
+    [130, 100, 277],
+    F
+  );
+
+  if (report.insufficient.length) {
+    addHeading_(body, "13. अपर्याप्त विवरण वाली रिपोर्ट (Data Quality)", F);
+    addDesc_(
+      body,
+      report.insufficient.length + " रिपोर्ट में सार्थक विवरण नहीं मिला, इसलिए इन्हें ऊपर के विश्लेषण में शामिल नहीं किया गया:",
+      F
+    );
+    addNumberedParagraphs_(
+      body,
+      report.insufficient.map(function (p) { return p.name + " (" + [p.designation, p.district].filter(Boolean).join(", ") + ")"; }),
+      F
+    );
+  }
+
+  const footer = doc.addFooter();
+  const fp = footer.appendParagraph("AI मास्टर रिपोर्ट | " + (CONFIG.REPORT_OFFICE_LINE || "Training Report"));
+  fp.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+  styleText_(fp.editAsText(), F, 8.5, { color: "#666666" });
+
+  doc.saveAndClose();
+  const folder = getOrCreateChildFolder_(getOrCreateRootFolder_(), CONFIG.MASTER_FOLDER_NAME);
+  const docFile = DriveApp.getFileById(doc.getId());
+  const pdfFile = folder.createFile(docFile.getAs(MimeType.PDF).setName(docTitle + ".pdf"));
+  shareByLink_(pdfFile);
+  const docxUrl = CONFIG.SAVE_WORD_FILE ? exportDocx_(doc.getId(), folder, docTitle) : "";
+  if (CONFIG.KEEP_GOOGLE_DOC) docFile.moveTo(folder);
+  else docFile.setTrashed(true);
+
+  return {
+    pdfUrl: pdfFile.getUrl(),
+    pdfDownloadUrl: "https://drive.google.com/uc?export=download&id=" + pdfFile.getId(),
+    docxUrl: docxUrl
+  };
+}
+
+function masterScopeRows_(stats, info) {
+  const rows = [
+    ["शामिल रिपोर्ट", String(stats.total) + (info.available > stats.total ? " (कुल " + info.available + " में से नवीनतम)" : "")],
+    ["बेसिक / माध्यमिक", stats.basic + " / " + stats.secondary],
+    ["जनपद (कवर)", stats.districts.filter(function (d) { return d.name !== "-"; }).length + " / 75"],
+    ["प्रशिक्षण", stats.trainings.map(function (t) { return t.name + " (" + t.count + ")"; }).join(", ") || "-"],
+    ["सबमिट अवधि", (stats.firstSubmitted || "-") + " से " + (stats.lastSubmitted || "-")],
+    ["दायरा", info.scope || "-"]
+  ];
+  if (info.newSinceLast !== "" && info.newSinceLast != null) {
+    rows.push(["पिछली मास्टर रिपोर्ट के बाद नई रिपोर्ट", String(info.newSinceLast)]);
+  }
+  return rows;
+}
+
+/* ---------- master report list (own sheet tab) ---------- */
+
+function getOrCreateMasterSheet_() {
+  const ss = getSpreadsheet_();
+  let sheet = ss.getSheetByName(CONFIG.MASTER_SHEET_NAME);
+  if (!sheet) sheet = ss.insertSheet(CONFIG.MASTER_SHEET_NAME);
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(MASTER_SHEET_HEADERS);
+    styleHeader_(sheet.getRange(1, 1, 1, MASTER_SHEET_HEADERS.length));
+    sheet.setFrozenRows(1);
+    MASTER_SHEET_HEADERS.forEach(function (h, i) { sheet.setColumnWidth(i + 1, i === 8 ? 300 : 170); });
+  }
+  return sheet;
+}
+
+function saveMasterRow_(info, stats, report) {
+  let json = JSON.stringify({ stats: stats, report: report });
+  if (json.length > 45000) json = JSON.stringify({ stats: stats, report: { executiveSummary: report.executiveSummary, truncated: true } });
+  withLock_(20000, function () {
+    getOrCreateMasterSheet_().appendRow([
+      cellValue_(info.createdAt),
+      cellValue_(info.kind),
+      info.used,
+      info.newSinceLast === "" ? "" : Number(info.newSinceLast) || 0,
+      cellValue_(info.scope),
+      cellValue_(info.model),
+      cellValue_(info.pdfUrl),
+      cellValue_(info.docxUrl),
+      json
+    ]);
+  });
+}
+
+function readMasterReports_(limit) {
+  const ss = getSpreadsheet_();
+  const sheet = ss.getSheetByName(CONFIG.MASTER_SHEET_NAME);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  const first = Math.max(2, sheet.getLastRow() - limit + 1);
+  const values = sheet.getRange(first, 1, sheet.getLastRow() - first + 1, MASTER_SHEET_HEADERS.length).getDisplayValues();
+  return values
+    .map(function (row) {
+      let parsed = {};
+      try {
+        parsed = JSON.parse(row[8] || "{}");
+      } catch (_) {
+        parsed = {};
+      }
+      return {
+        createdAt: row[0],
+        kind: row[1],
+        used: row[2],
+        newSinceLast: row[3],
+        scope: row[4],
+        model: row[5],
+        pdfUrl: row[6],
+        docxUrl: row[7],
+        stats: parsed.stats || null,
+        report: parsed.report || null
+      };
+    })
+    .reverse(); // newest first
+}
+
+/* ---------- shared document helpers ---------- */
+
+function setupA4_(body) {
+  body.setPageWidth(595.28);
+  body.setPageHeight(841.89);
+  body.setMarginTop(42);
+  body.setMarginBottom(42);
+  body.setMarginLeft(44);
+  body.setMarginRight(44);
+}
+
+/** Logo, office line and the dark blue title band at the top of a report. */
+function addReportHeader_(body, fontFamily, refText, title, subtitle) {
+  // Google Docs copies formatting to each paragraph appended after another,
+  // so every block sets all of its text attributes through styleText_.
+  const CENTER = DocumentApp.HorizontalAlignment.CENTER;
+
+  const refPara = body.appendParagraph(refText);
+  refPara.setAlignment(DocumentApp.HorizontalAlignment.RIGHT).setSpacingAfter(2);
+  styleText_(refPara.editAsText(), fontFamily, 8.5, { color: "#555555" });
+
+  const logo = getLogoBlob_();
+  if (logo) {
+    const logoPara = body.appendParagraph("");
+    logoPara.setAlignment(CENTER).setSpacingAfter(0);
+    const img = logoPara.appendInlineImage(logo);
+    const ratio = img.getHeight() / img.getWidth();
+    img.setWidth(170).setHeight(Math.round(170 * ratio));
+  }
+
+  const officePara = body.appendParagraph(CONFIG.REPORT_OFFICE_LINE || "");
+  officePara.setAlignment(CENTER).setSpacingBefore(2).setSpacingAfter(8);
+  styleText_(officePara.editAsText(), fontFamily, 10.5, { bold: true, color: "#14365d" });
+
+  const hero = body.appendTable([[title]]);
+  hero.setBorderWidth(0);
+  hero.setColumnWidth(0, 507);
+  const heroCell = hero.getCell(0, 0);
+  heroCell.setBackgroundColor("#14365d").setPaddingTop(10).setPaddingBottom(10).setPaddingLeft(12).setPaddingRight(12);
+  const heroTitle = heroCell.getChild(0).asParagraph();
+  heroTitle.setAlignment(CENTER).setSpacingAfter(3);
+  styleText_(heroTitle.editAsText(), fontFamily, 16, { bold: true, color: "#ffffff" });
+  if (subtitle) {
+    const heroSub = heroCell.appendParagraph(subtitle);
+    heroSub.setAlignment(CENTER).setSpacingBefore(0).setSpacingAfter(0);
+    styleText_(heroSub.editAsText(), fontFamily, 9, { color: "#dbe6f3" });
+  }
+}
+
+function addKeyValueTable_(body, rows, fontFamily) {
+  const tbl = body.appendTable(rows.map(function (r) { return [String(r[0] || "-"), String(r[1] || "-")]; }));
+  tbl.setBorderColor("#333333");
+  tbl.setBorderWidth(0.75);
+  tbl.setColumnWidth(0, 190);
+  tbl.setColumnWidth(1, 317);
+  for (let r = 0; r < rows.length; r++) {
+    const c0 = tbl.getCell(r, 0);
+    const c1 = tbl.getCell(r, 1);
+    c0.setBackgroundColor("#f3f6fa").setPaddingTop(4).setPaddingBottom(4).setPaddingLeft(7).setPaddingRight(7);
+    c1.setPaddingTop(4).setPaddingBottom(4).setPaddingLeft(7).setPaddingRight(7);
+    styleText_(c0.editAsText(), fontFamily, 9.2, { bold: true });
+    styleText_(c1.editAsText(), fontFamily, 9.2);
+  }
+  return tbl;
+}
+
+function addDataTable_(body, headers, rows, widths, fontFamily) {
+  const data = [headers].concat(
+    rows.length ? rows : [headers.map(function (_, i) { return i === 0 ? "-" : " "; })]
+  );
+  const tbl = body.appendTable(
+    data.map(function (r) {
+      return r.map(function (c) {
+        const s = String(c == null ? "" : c);
+        return s || " ";
+      });
+    })
+  );
+  tbl.setBorderColor("#333333");
+  tbl.setBorderWidth(0.75);
+  for (let c = 0; c < widths.length; c++) tbl.setColumnWidth(c, widths[c]);
+  for (let r = 0; r < data.length; r++) {
+    for (let c = 0; c < headers.length; c++) {
+      const cell = tbl.getCell(r, c);
+      cell.setPaddingTop(4).setPaddingBottom(4).setPaddingLeft(5).setPaddingRight(5);
+      styleText_(cell.editAsText(), fontFamily, 8.8, { bold: r === 0 });
+      if (r === 0) cell.setBackgroundColor("#eaf1f9");
+    }
+  }
+  return tbl;
+}
+
+function shareByLink_(file) {
+  if (!CONFIG.SHARE_PDF_WITH_LINK || !file) return;
+  try {
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  } catch (err) {
+    Logger.log("Link sharing skipped (domain policy may restrict public links): " + err);
+  }
+}
+
+/** Word copy of a Google Doc, saved to the folder; returns its URL or "". */
+function exportDocx_(docId, folder, name) {
+  const resp = UrlFetchApp.fetch("https://docs.google.com/document/d/" + docId + "/export?format=docx", {
+    headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken() },
+    muteHttpExceptions: true
+  });
+  if (resp.getResponseCode() !== 200) {
+    Logger.log("DOCX export failed (" + resp.getResponseCode() + "): " + resp.getContentText().slice(0, 300));
+    return "";
+  }
+  const blob = resp
+    .getBlob()
+    .setContentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    .setName(name + ".docx");
+  const file = folder.createFile(blob);
+  shareByLink_(file);
+  return file.getUrl();
 }
 
 /* ==================== SHEET & DRIVE HELPERS ==================== */
@@ -1174,50 +2024,17 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
   const doc = DocumentApp.create(docTitle);
   const body = doc.getBody();
 
-  body.setPageWidth(595.28); // A4
-  body.setPageHeight(841.89);
-  body.setMarginTop(42);
-  body.setMarginBottom(42);
-  body.setMarginLeft(44);
-  body.setMarginRight(44);
+  setupA4_(body);
 
   const FONT_FAMILY = "Noto Sans Devanagari";
 
-  // Google Docs copies formatting to each paragraph appended after another,
-  // so every block sets all of its text attributes through styleText_.
-  const CENTER = DocumentApp.HorizontalAlignment.CENTER;
-
-  const refPara = body.appendParagraph("Submission ID: " + submissionId);
-  refPara.setAlignment(DocumentApp.HorizontalAlignment.RIGHT).setSpacingAfter(2);
-  styleText_(refPara.editAsText(), FONT_FAMILY, 8.5, { color: "#555555" });
-
-  const logo = getLogoBlob_();
-  if (logo) {
-    const logoPara = body.appendParagraph("");
-    logoPara.setAlignment(CENTER).setSpacingAfter(0);
-    const img = logoPara.appendInlineImage(logo);
-    const ratio = img.getHeight() / img.getWidth();
-    img.setWidth(170).setHeight(Math.round(170 * ratio));
-  }
-
-  const officePara = body.appendParagraph(CONFIG.REPORT_OFFICE_LINE || "");
-  officePara.setAlignment(CENTER).setSpacingBefore(2).setSpacingAfter(8);
-  styleText_(officePara.editAsText(), FONT_FAMILY, 10.5, { bold: true, color: "#14365d" });
-
-  // Title band: dark blue cell with the bold title and the subtitle under it
-  const hero = body.appendTable([["प्रशिक्षण रिपोर्ट (TRAINING REPORT)"]]);
-  hero.setBorderWidth(0);
-  hero.setColumnWidth(0, 507);
-  const heroCell = hero.getCell(0, 0);
-  heroCell.setBackgroundColor("#14365d").setPaddingTop(10).setPaddingBottom(10).setPaddingLeft(12).setPaddingRight(12);
-  const heroTitle = heroCell.getChild(0).asParagraph();
-  heroTitle.setAlignment(CENTER).setSpacingAfter(3);
-  styleText_(heroTitle.editAsText(), FONT_FAMILY, 16, { bold: true, color: "#ffffff" });
-  const heroSub = heroCell.appendParagraph(
+  addReportHeader_(
+    body,
+    FONT_FAMILY,
+    "Submission ID: " + submissionId,
+    "प्रशिक्षण रिपोर्ट (TRAINING REPORT)",
     "प्रशिक्षण कार्यक्रम में प्रतिभाग करने वाले अधिकारियों द्वारा प्रशिक्षण उपरांत प्रस्तुत किया जाने वाला रिपोर्ट प्रारूप"
   );
-  heroSub.setAlignment(CENTER).setSpacingBefore(0).setSpacingAfter(0);
-  styleText_(heroSub.editAsText(), FONT_FAMILY, 9, { color: "#dbe6f3" });
 
   addHeading_(body, "प्रशिक्षण संबंधी सामान्य विवरण (General Information)", FONT_FAMILY);
 
@@ -1352,22 +2169,7 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
   const docFile = DriveApp.getFileById(docId);
   const pdfFile = folder.createFile(docFile.getAs(MimeType.PDF).setName(docTitle + ".pdf"));
 
-  let docxUrl = "";
-  if (CONFIG.SAVE_WORD_FILE) {
-    const resp = UrlFetchApp.fetch("https://docs.google.com/document/d/" + docId + "/export?format=docx", {
-      headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken() },
-      muteHttpExceptions: true
-    });
-    if (resp.getResponseCode() === 200) {
-      const docxBlob = resp
-        .getBlob()
-        .setContentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-        .setName(docTitle + ".docx");
-      docxUrl = folder.createFile(docxBlob).getUrl();
-    } else {
-      Logger.log("DOCX export failed (" + resp.getResponseCode() + "): " + resp.getContentText().slice(0, 300));
-    }
-  }
+  const docxUrl = CONFIG.SAVE_WORD_FILE ? exportDocx_(docId, folder, docTitle) : "";
 
   if (CONFIG.KEEP_GOOGLE_DOC) docFile.moveTo(folder);
   else docFile.setTrashed(true);

@@ -2234,6 +2234,87 @@ textarea {
   }
 }
 
+/* ===== Admin: AI master report ===== */
+.master-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.master-info {
+  margin: 2px 0 10px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  max-width: 640px;
+}
+
+.master-list {
+  display: grid;
+  gap: 8px;
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.master-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  background: #fbfcfe;
+}
+
+.master-item.latest {
+  border-color: #b9cde6;
+  background: #f2f7fd;
+}
+
+.master-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.86rem;
+}
+
+.master-meta .master-sub {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.master-tag {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #fff;
+  background: #14365d;
+  border-radius: 999px;
+  padding: 1px 8px;
+  margin-left: 4px;
+}
+
+.master-actions,
+.file-cell {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.master-empty {
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  padding: 6px 0;
+}
+
+#btnMasterNew:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 /* ===== Print Layout - mirrors Training_Report_Format.docx ===== */
 @media print {
   @page {

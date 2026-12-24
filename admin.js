@@ -34,10 +34,17 @@
     detailName: $("detailName"),
     detailSub: $("detailSub"),
     detailBody: $("detailBody"),
-    overlay: $("adminOverlay")
+    overlay: $("adminOverlay"),
+    overlayTitle: $("overlayTitle"),
+    overlayText: $("overlayText"),
+    masterInfo: $("masterInfo"),
+    masterList: $("masterList"),
+    btnMasterNew: $("btnMasterNew")
   };
 
   let records = [];
+  let masterReports = [];
+  let masterEnabled = false;
   let filtered = [];
   let lastFocus = null;
 
@@ -67,16 +74,18 @@
     els.error.classList.remove("hidden");
   }
 
-  function setLoading(on) {
+  function setLoading(on, title, text) {
+    els.overlayTitle.textContent = title || "डेटा लोड हो रहा है...";
+    els.overlayText.textContent = text || "कृपया प्रतीक्षा करें।";
     els.overlay.classList.toggle("hidden", !on);
   }
 
-  async function post(body) {
+  async function post(body, timeoutMs) {
     if (!API || API.indexOf("script.google.com") === -1) {
       throw new Error("config.js में APPS_SCRIPT_URL सेट नहीं है।");
     }
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 90000);
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs || 90000);
     try {
       const res = await fetch(API, {
         method: "POST",
@@ -225,8 +234,11 @@
         r._search = [r.participantName, r.email, r.mobile, r.id, r.district, r.designation].join(" ").toLowerCase();
       });
       els.dashUpdated.textContent = "अंतिम अपडेट: " + (res.generatedAt || new Date().toLocaleString("en-IN")) + " · लॉगिन: " + (s.username || "");
+      masterReports = Array.isArray(res.masterReports) ? res.masterReports : [];
+      masterEnabled = Boolean(res.masterEnabled);
       fillFilterOptions();
       renderStats();
+      renderMasterPanel();
       applyFilters();
     } catch (err) {
       showError(err.message);
@@ -327,13 +339,16 @@
     els.resultBody.innerHTML = filtered
       .map((r, i) => {
         const pdf = safeUrl(r.pdfUrl);
+        const docx = safeUrl(r.docxUrl);
         return `<tr data-idx="${i}" tabindex="0">
           <td data-label="#">${i + 1}</td>
           <td class="name-cell"><strong>${escapeHtml(r.participantName || "-")}</strong><span class="muted">${escapeHtml(r.designation || "")}</span></td>
           <td data-label="जनपद">${escapeHtml(r.district || "-")}</td>
           <td data-label="संवर्ग">${escapeHtml(wingLabel(r.wing))}</td>
           <td data-label="सबमिट">${escapeHtml(r.timestamp || "-")}</td>
-          <td data-label="PDF">${pdf ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(pdf)}" target="_blank" rel="noopener" data-stop="1">PDF</a>` : "-"}</td>
+          <td data-label="रिपोर्ट"><div class="file-cell">${pdf ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(pdf)}" target="_blank" rel="noopener" data-stop="1">PDF</a>` : ""}${
+            docx ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(docx)}" target="_blank" rel="noopener" data-stop="1">Word</a>` : ""
+          }${pdf || docx ? "" : "-"}</div></td>
         </tr>`;
       })
       .join("");
@@ -445,6 +460,164 @@
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
 
+  /* ---------- AI master report ---------- */
+
+  function describeFilters() {
+    const parts = [];
+    const q = els.fSearch.value.trim();
+    if (q) parts.push("खोज: " + q);
+    if (els.fWing.value) parts.push("संवर्ग: " + (els.fWing.value === "Basic" ? "बेसिक" : "माध्यमिक"));
+    if (els.fDistrict.value) parts.push("जनपद: " + els.fDistrict.value);
+    if (els.fDesignation.value) parts.push("पदनाम: " + els.fDesignation.value);
+    if (els.fFrom.value || els.fTo.value) parts.push("सबमिट तिथि: " + (els.fFrom.value || "शुरू") + " से " + (els.fTo.value || "आज"));
+    return parts.length ? parts.join(" · ") : "सभी रिपोर्ट";
+  }
+
+  function fileButtons(m) {
+    const pdf = safeUrl(m.pdfUrl);
+    const docx = safeUrl(m.docxUrl);
+    return (
+      (pdf ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(pdf)}" target="_blank" rel="noopener">📄 PDF</a>` : "") +
+      (docx ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(docx)}" target="_blank" rel="noopener">📝 Word</a>` : "")
+    );
+  }
+
+  function renderMasterPanel() {
+    els.btnMasterNew.disabled = !masterEnabled;
+    els.masterInfo.textContent = masterEnabled
+      ? "रोज़ सुबह लगभग 10 बजे नई रिपोर्ट आने पर सभी रिपोर्ट से अपने आप बनती है। बटन से अभी ऊपर फ़िल्टर की गई रिपोर्ट से बना सकते हैं।"
+      : "Gemini API key सेव नहीं है। Apps Script → Script Properties में GEMINI_API_KEY जोड़ें।";
+    if (!masterReports.length) {
+      els.masterList.innerHTML = `<div class="master-empty">अभी तक कोई मास्टर रिपोर्ट नहीं बनी है।</div>`;
+      return;
+    }
+    els.masterList.innerHTML = masterReports
+      .map((m, i) => {
+        const extra = m.newSinceLast !== "" && m.newSinceLast != null ? ` (+${escapeHtml(m.newSinceLast)} नई)` : "";
+        return `<div class="master-item${i === 0 ? " latest" : ""}">
+          <div class="master-meta">
+            <div><strong>${escapeHtml(m.createdAt || "-")}</strong>${i === 0 ? ` <span class="master-tag">नवीनतम</span>` : ""}</div>
+            <span class="master-sub">${escapeHtml(m.kind || "")} · ${escapeHtml(m.used || 0)} रिपोर्ट${extra} · ${escapeHtml(m.scope || "")}</span>
+          </div>
+          <div class="master-actions">
+            ${m.report ? `<button type="button" class="btn btn-primary btn-sm" data-master="${i}">देखें</button>` : ""}
+            ${fileButtons(m)}
+          </div>
+        </div>`;
+      })
+      .join("");
+  }
+
+  function themeTable(list) {
+    if (!Array.isArray(list) || !list.length) return boxHtml("-");
+    return `<div class="table-wrap"><table class="pv-inline-table">
+      <thead><tr><th class="c">क्र.</th><th>विषय</th><th>विवरण</th><th class="c">रिपोर्ट</th></tr></thead>
+      <tbody>${list
+        .map((t, i) => `<tr><td class="c">${i + 1}</td><td>${escapeHtml(t.theme)}</td><td>${escapeHtml(t.detail)}</td><td class="c">${escapeHtml(t.reportCount)}</td></tr>`)
+        .join("")}</tbody></table></div>`;
+  }
+
+  function simpleTable(head, rows) {
+    if (!rows.length) return boxHtml("-");
+    return `<div class="table-wrap"><table class="pv-inline-table">
+      <thead><tr>${head.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead>
+      <tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  }
+
+  function openMaster(m) {
+    const rep = m.report || {};
+    const st = m.stats || {};
+    lastFocus = document.activeElement;
+    els.detailName.textContent = "AI मास्टर रिपोर्ट";
+    els.detailSub.textContent = [m.createdAt, m.kind, (m.used || 0) + " रिपोर्ट", m.scope].filter(Boolean).join(" · ");
+
+    const districts = Array.isArray(st.districts) ? st.districts : [];
+    const info = [
+      ["शामिल रिपोर्ट", st.total != null ? st.total : m.used],
+      ["बेसिक / माध्यमिक", st.basic != null ? st.basic + " / " + st.secondary : "-"],
+      ["जनपद (कवर)", districts.filter((d) => d.name !== "-").length + " / 75"],
+      ["सबमिट अवधि", st.firstSubmitted ? st.firstSubmitted + " से " + st.lastSubmitted : "-"],
+      ["दायरा", m.scope],
+      ["AI मॉडल", m.model]
+    ];
+    const count = (name) => {
+      const d = districts.find((x) => x.name === name);
+      return d ? " (" + d.count + ")" : "";
+    };
+
+    els.detailBody.innerHTML = `
+      <div class="detail-links">${fileButtons(m)}</div>
+      <div class="detail-grid">${info.map((p) => `<div><small>${escapeHtml(p[0])}</small>${escapeHtml(p[1] == null || p[1] === "" ? "-" : p[1])}</div>`).join("")}</div>
+      <div class="ai-note-box">यह रिपोर्ट AI द्वारा अधिकारियों की रिपोर्टों से तैयार की गई है। किसी निर्णय से पहले मूल रिपोर्ट अवश्य देखें।</div>
+      ${rep.truncated ? `<div class="ai-note-box">पूरी रिपोर्ट यहाँ दिखाने के लिए बड़ी है। कृपया PDF या Word खोलें।</div>` : ""}
+
+      <div class="pv-inline-heading">1. सारांश</div>
+      ${boxHtml(rep.executiveSummary)}
+      <div class="pv-inline-heading">2. जनपद-वार मुख्य बिंदु</div>
+      ${simpleTable(["जनपद", "मुख्य बिंदु"], (rep.districtHighlights || []).map((d) => [d.district + count(d.district), d.highlights]))}
+      <div class="pv-inline-heading">3. प्रमुख सीख एवं कौशल</div>
+      ${themeTable(rep.keyLearnings)}
+      <div class="pv-inline-heading">4. व्यावहारिक उपयोग</div>
+      ${themeTable(rep.practicalApplications)}
+      <div class="pv-inline-heading">5. प्रस्तावित कार्ययोजनाएँ</div>
+      ${simpleTable(
+        ["गतिविधि", "रणनीति", "समय-सीमा", "अपेक्षित आउटपुट", "रिपोर्ट"],
+        (rep.actionPlanThemes || []).map((a) => [a.activity, a.strategy, a.timeline, a.expectedOutput, a.reportCount])
+      )}
+      <div class="pv-inline-heading">6. संभावित लाभार्थी</div>
+      ${simpleTable(["लाभार्थी समूह", "रिपोर्ट"], (rep.beneficiaries || []).map((b) => [b.group, b.reportCount]))}
+      <div class="pv-inline-heading">7. अपेक्षित परिणाम एवं प्रभाव</div>
+      ${themeTable(rep.expectedOutcomes)}
+      <div class="pv-inline-heading">8. प्रशिक्षण के प्रति प्रतिक्रिया</div>
+      ${listHtml(rep.trainingFeedback, "-")}
+      <div class="pv-inline-heading">9. भविष्य के प्रशिक्षण हेतु सुझाव</div>
+      ${listHtml(rep.suggestions, "-")}
+      <div class="pv-inline-heading">10. राज्य कार्यालय हेतु अनुशंसाएँ</div>
+      ${listHtml(rep.recommendations, "-")}
+      <div class="pv-inline-heading">11. उल्लेखनीय उदाहरण</div>
+      ${simpleTable(
+        ["अधिकारी", "जनपद", "उल्लेखनीय बिंदु"],
+        (rep.notableExamples || []).map((e) => [e.name + (e.designation ? ", " + e.designation : ""), e.district, e.point])
+      )}
+      ${
+        rep.insufficient && rep.insufficient.length
+          ? `<div class="pv-inline-heading">12. अपर्याप्त विवरण वाली रिपोर्ट (${rep.insufficient.length})</div>
+             <div class="ai-note-box">इन रिपोर्ट में सार्थक विवरण नहीं मिला, इसलिए इन्हें विश्लेषण में शामिल नहीं किया गया।</div>
+             ${listHtml(rep.insufficient.map((p) => p.name + " (" + [p.designation, p.district].filter(Boolean).join(", ") + ")"), "-")}`
+          : ""
+      }
+    `;
+    els.modal.classList.remove("hidden");
+    document.body.style.overflow = "hidden";
+    els.modal.querySelector(".modal-body").scrollTop = 0;
+    $("btnCloseModal").focus();
+  }
+
+  async function createMaster() {
+    const s = getSession();
+    if (!s) return logout("कृपया पुनः लॉगिन करें।");
+    if (!filtered.length) {
+      showError("मास्टर रिपोर्ट के लिए कोई रिपोर्ट नहीं है।");
+      return;
+    }
+    const scope = describeFilters();
+    if (!window.confirm(`${filtered.length} रिपोर्ट (${scope}) से AI मास्टर रिपोर्ट बनेगी। इसमें 1-3 मिनट लग सकते हैं। आगे बढ़ें?`)) return;
+    showError("");
+    setLoading(true, "AI मास्टर रिपोर्ट तैयार हो रही है...", "इसमें 1-3 मिनट लग सकते हैं। कृपया यह पेज बंद न करें।");
+    try {
+      const res = await post({ action: "masterReport", token: s.token, ids: filtered.map((r) => r.id), scope: scope }, 340000);
+      if (res.status === "auth_error") return logout(res.message);
+      if (res.status !== "success") throw new Error(res.message || "मास्टर रिपोर्ट नहीं बन सकी।");
+      masterReports.unshift(res);
+      renderMasterPanel();
+      openMaster(res);
+    } catch (err) {
+      showError(err.name === "AbortError" ? "मास्टर रिपोर्ट में समय अधिक लग रहा है। कुछ देर बाद रिफ्रेश करके सूची देखें।" : err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   /* ---------- CSV ---------- */
 
   function csvCell(v) {
@@ -501,6 +674,11 @@
     $("btnCsv").addEventListener("click", exportCsv);
     $("btnClearFilters").addEventListener("click", clearFilters);
     $("btnCloseModal").addEventListener("click", closeModal);
+    els.btnMasterNew.addEventListener("click", createMaster);
+    els.masterList.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-master]");
+      if (b) openMaster(masterReports[+b.getAttribute("data-master")]);
+    });
 
     let searchTimer = null;
     els.fSearch.addEventListener("input", () => {
