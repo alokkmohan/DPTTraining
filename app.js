@@ -481,8 +481,10 @@
       };
       localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
       const ind = $("draftIndicator");
-      ind.classList.remove("hidden");
-      setTimeout(() => ind.classList.add("hidden"), 2500);
+      if (ind) {
+        ind.classList.remove("hidden");
+        setTimeout(() => ind.classList.add("hidden"), 2500);
+      }
     } catch (_) {
       // Ignore storage quota errors
     }
@@ -617,14 +619,18 @@
     document.querySelectorAll(".invalid").forEach((el) => el.classList.remove("invalid"));
     $("successCard").classList.add("hidden");
     $("trainingReportForm").classList.remove("hidden");
-    $("statusBar").classList.remove("hidden");
+    const sb = $("statusBar");
+    if (sb) sb.classList.remove("hidden");
     lastSubmissionResult = null;
     updateProgress();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  // Progress bar
+  // Progress bar (optional if status bar removed)
   function updateProgress() {
+    const fill = $("progressFill");
+    const text = $("progressText");
+    if (!fill || !text) return;
     const data = collectFormData(false);
     const checks = [
       Boolean(data.trainingName),
@@ -646,8 +652,8 @@
     ];
     const done = checks.filter(Boolean).length;
     const pct = Math.round((done / checks.length) * 100);
-    $("progressFill").style.width = `${pct}%`;
-    $("progressText").textContent = `${pct}% पूर्ण`;
+    fill.style.width = `${pct}%`;
+    text.textContent = `${pct}% पूर्ण`;
   }
 
   // Validation
@@ -927,7 +933,8 @@
 
   function renderSuccessScreen(data, result) {
     $("trainingReportForm").classList.add("hidden");
-    $("statusBar").classList.add("hidden");
+    const sb = $("statusBar");
+    if (sb) sb.classList.add("hidden");
     hideError();
 
     $("resultRefId").textContent = `Submission ID: ${result.submissionId || "Recorded"}`;
@@ -991,15 +998,19 @@
     });
     $("addActionRow").addEventListener("click", () => addActionRow());
 
-    $("btnPreviewDraft").addEventListener("click", printCurrentReport);
+    const btnPreviewDraft = $("btnPreviewDraft");
+    if (btnPreviewDraft) btnPreviewDraft.addEventListener("click", printCurrentReport);
     $("btnPrintPreview").addEventListener("click", printCurrentReport);
     $("btnPrintSuccess").addEventListener("click", printCurrentReport);
 
-    $("btnClearForm").addEventListener("click", () => {
-      if (confirm("क्या आप वाकई पूरा फ़ॉर्म और सेव किया गया ड्राफ्ट साफ़ करना चाहते हैं?")) {
-        resetAll();
-      }
-    });
+    const btnClearForm = $("btnClearForm");
+    if (btnClearForm) {
+      btnClearForm.addEventListener("click", () => {
+        if (confirm("क्या आप वाकई पूरा फ़ॉर्म और सेव किया गया ड्राफ्ट साफ़ करना चाहते हैं?")) {
+          resetAll();
+        }
+      });
+    }
     $("btnSubmitAnother").addEventListener("click", resetAll);
 
     $("trainingReportForm").addEventListener("submit", handleSubmit);
