@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>प्रशिक्षण रिपोर्ट (Training Report)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="dept-badge" id="deptBadge">बेसिक एवं माध्यमिक शिक्षा प्रशिक्षण प्रतिवेदन प्रणाली</div>
+      <h1>
+        <span id="titleHi">प्रशिक्षण रिपोर्ट</span>
+        (<span id="titleEn">TRAINING REPORT</span>)
+      </h1>
+      <p class="header-subtitle" id="reportSubtitle">
+        प्रशिक्षण कार्यक्रम में प्रतिभाग करने वाले अधिकारियों द्वारा प्रशिक्षण उपरांत प्रस्तुत किया जाने वाला रिपोर्ट प्रारूप
+      </p>
+    </div>
+  </header>
+
+  <div class="status-bar" id="statusBar">
+    <div class="status-bar-inner">
+      <div class="progress-wrap">
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <span class="progress-text" id="progressText">0% पूर्ण</span>
+      </div>
+      <div class="status-actions">
+        <span class="draft-indicator hidden" id="draftIndicator">✓ ड्राफ्ट सुरक्षित</span>
+        <button type="button" class="btn btn-ghost" id="btnPreviewDraft">प्रिव्यू / प्रिंट</button>
+        <button type="button" class="btn btn-ghost" id="btnClearForm">नया फ़ॉर्म</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="container">
+    <!-- Config warning banner (shown only if APPS_SCRIPT_URL is still a placeholder) -->
+    <div class="banner banner-warning hidden" id="configBanner">
+      <span>⚠️</span>
+      <div>
+        <strong>Setup Pending:</strong> <code>config.js</code> में अभी आपका deployed Google Apps Script Web App URL नहीं डाला गया है। आप अभी फ़ॉर्म और Print/PDF Preview टेस्ट कर सकते हैं, लेकिन डेटा Google Sheet/Drive में सेव करने के लिए <code>APPS_SCRIPT_URL</code> अपडेट करें।
+      </div>
+    </div>
+
+    <!-- Submission / validation error banner -->
+    <div class="banner banner-error hidden" id="errorBanner" role="alert">
+      <span>✕</span>
+      <div id="errorBannerText"></div>
+    </div>
+
+    <!-- Main Form -->
+    <form id="trainingReportForm" novalidate>
+      <!-- General Information -->
+      <section class="form-section" aria-labelledby="sec-general">
+        <div class="section-header">
+          <div class="section-badge">0</div>
+          <div>
+            <h2 id="sec-general">प्रशिक्षण संबंधी सामान्य विवरण (General Information)</h2>
+            <p>कृपया प्रशिक्षण कार्यक्रम एवं प्रतिभागी से संबंधित आवश्यक जानकारी सही-सही भरें।</p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field grid-full">
+            <label for="trainingName">
+              <span class="field-num">1.</span> प्रशिक्षण का नाम (Name of Training)<span class="req">*</span>
+            </label>
+            <input type="text" id="trainingName" name="trainingName" required placeholder="प्रशिक्षण कार्यक्रम का पूरा नाम लिखें" />
+          </div>
+
+          <div class="field">
+            <label for="organizingInstitute">
+              <span class="field-num">2.</span> प्रशिक्षण आयोजित करने वाला संस्थान (Organizing Institute)<span class="req">*</span>
+            </label>
+            <input type="text" id="organizingInstitute" name="organizingInstitute" list="instituteSuggestions" required placeholder="उदा. SCERT / SIEMAT / NCERT / NIEPA / DIET" />
+            <datalist id="instituteSuggestions">
+              <option value="SCERT (राज्य शैक्षिक अनुसंधान एवं प्रशिक्षण परिषद)"></option>
+              <option value="SIEMAT (राज्य शैक्षिक प्रबंधन एवं प्रशिक्षण संस्थान)"></option>
+              <option value="NCERT (राष्ट्रीय शैक्षिक अनुसंधान एवं प्रशिक्षण परिषद)"></option>
+              <option value="NIEPA (राष्ट्रीय शैक्षिक योजना एवं प्रशासन संस्थान)"></option>
+              <option value="DIET (जिला शिक्षा एवं प्रशिक्षण संस्थान)"></option>
+            </datalist>
+          </div>
+
+          <div class="field">
+            <label for="trainingLocation">
+              <span class="field-num">3.</span> प्रशिक्षण का स्थान (Venue / Location)<span class="req">*</span>
+            </label>
+            <input type="text" id="trainingLocation" name="trainingLocation" required placeholder="शहर / स्थल का नाम" />
+          </div>
+
+          <div class="field grid-full">
+            <span class="field-label">
+              <span class="field-num">4.</span> प्रशिक्षण की अवधि (Duration of Training)<span class="req">*</span>
+            </span>
+            <div class="date-range">
+              <div>
+                <input type="date" id="startDate" name="startDate" required aria-label="प्रारंभ तिथि" />
+                <div class="field-hint">प्रारंभ तिथि (From)</div>
+              </div>
+              <span class="date-sep">से</span>
+              <div>
+                <input type="date" id="endDate" name="endDate" required aria-label="समाप्ति तिथि" />
+                <div class="field-hint">समाप्ति तिथि (To / तक)</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="participantName">
+              <span class="field-num">5.</span> प्रतिभागी का नाम (Participant Name)<span class="req">*</span>
+            </label>
+            <input type="text" id="participantName" name="participantName" required placeholder="अपना पूरा नाम लिखें" />
+          </div>
+
+          <div class="field">
+            <label for="designation">
+              <span class="field-num">6.</span> पदनाम (Designation)<span class="req">*</span>
+            </label>
+            <input type="text" id="designation" name="designation" list="designationSuggestions" required placeholder="उदा. BSA, DIOS, BEO, प्राचार्य, प्रवक्ता, प्रधानाचार्य" />
+            <datalist id="designationSuggestions">
+              <option value="जिला बेसिक शिक्षा अधिकारी (BSA)"></option>
+              <option value="जिला विद्यालय निरीक्षक (DIOS)"></option>
+              <option value="प्राचार्य (DIET)"></option>
+              <option value="वरिष्ठ प्रवक्ता (DIET)"></option>
+              <option value="प्रवक्ता (DIET)"></option>
+              <option value="खंड शिक्षा अधिकारी (BEO)"></option>
+              <option value="जिला समन्वयक (DC)"></option>
+              <option value="एस.आर.जी. (SRG)"></option>
+              <option value="ए.आर.पी. (ARP)"></option>
+              <option value="प्रधानाचार्य (Principal)"></option>
+              <option value="प्रधानाध्यापक (Headmaster)"></option>
+              <option value="प्रवक्ता (Lecturer)"></option>
+              <option value="सहायक अध्यापक (Assistant Teacher)"></option>
+            </datalist>
+          </div>
+
+          <div class="field grid-full">
+            <span class="field-label">
+              <span class="field-num">7.</span> विभाग/कार्यालय (Department / Office)<span class="req">*</span>
+            </span>
+            <div class="radio-group" role="radiogroup" aria-label="शिक्षा संवर्ग चुनें" style="margin-bottom: 6px;">
+              <label class="radio-pill">
+                <input type="radio" name="departmentWing" value="बेसिक शिक्षा (Basic)" required />
+                <span>बेसिक शिक्षा (Basic)</span>
+              </label>
+              <label class="radio-pill">
+                <input type="radio" name="departmentWing" value="माध्यमिक शिक्षा (Secondary)" />
+                <span>माध्यमिक शिक्षा (Secondary)</span>
+              </label>
+            </div>
+            <input type="text" id="department" name="department" required placeholder="कार्यालय / जनपद / विद्यालय का नाम (उदा. DIET, BSA कार्यालय, DIOS कार्यालय, BEO कार्यालय)" />
+          </div>
+
+          <div class="field grid-full">
+            <span class="field-label">
+              <span class="field-num">8.</span> प्रशिक्षण का प्रकार (Type of Training)<span class="req">*</span>
+            </span>
+            <div class="radio-group" role="radiogroup" aria-label="प्रशिक्षण का प्रकार">
+              <label class="radio-pill">
+                <input type="radio" name="trainingType" value="आवासीय (Residential)" required />
+                <span>आवासीय (Residential)</span>
+              </label>
+              <label class="radio-pill">
+                <input type="radio" name="trainingType" value="गैर-आवासीय (Non-Residential)" />
+                <span>गैर-आवासीय (Non-Residential)</span>
+              </label>
+              <label class="radio-pill">
+                <input type="radio" name="trainingType" value="ऑनलाइन (Online)" />
+                <span>ऑनलाइन (Online)</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 1: Objectives -->
+      <section class="form-section" aria-labelledby="sec-1">
+        <div class="section-header">
+          <div class="section-badge">1</div>
+          <div>
+            <h2 id="sec-1">प्रशिक्षण का उद्देश्य (Objectives of the Training)<span class="req">*</span></h2>
+            <p>प्रशिक्षण आयोजित किए जाने का मुख्य उद्देश्य एवं इससे अपेक्षित दक्षताओं/क्षमताओं का संक्षिप्त विवरण।</p>
+          </div>
+        </div>
+        <div class="field">
+          <textarea id="objectives" name="objectives" required rows="4" placeholder="प्रशिक्षण का मुख्य उद्देश्य एवं अपेक्षित दक्षताओं का विवरण यहाँ लिखें..."></textarea>
+        </div>
+      </section>
+
+      <!-- Section 2: Key Skills -->
+      <section class="form-section" aria-labelledby="sec-2">
+        <div class="section-header">
+          <div class="section-badge">2</div>
+          <div>
+            <h2 id="sec-2">प्रशिक्षण से अर्जित प्रमुख कौशल (Key skills)<span class="req">*</span></h2>
+            <p>प्रशिक्षण के दौरान प्राप्त महत्वपूर्ण जानकारियों, नई अवधारणाओं, कौशलों एवं नवाचारों का बिंदुवार उल्लेख करें। (कम से कम 1 बिंदु आवश्यक)</p>
+          </div>
+        </div>
+        <div class="numbered-list" id="keySkillsList"></div>
+        <div class="add-row-wrap">
+          <button type="button" class="btn btn-outline btn-sm" id="addKeySkill">+ बिंदु जोड़ें (Add Point)</button>
+        </div>
+      </section>
+
+      <!-- Section 3: Practical Application -->
+      <section class="form-section" aria-labelledby="sec-3">
+        <div class="section-header">
+          <div class="section-badge">3</div>
+          <div>
+            <h2 id="sec-3">कार्यक्षेत्र में प्रशिक्षण का व्यावहारिक उपयोग (Practical Application)<span class="req">*</span></h2>
+            <p>प्रशिक्षण के दौरान प्राप्त ज्ञान एवं कौशल का वर्तमान विभागीय कार्यों, योजनाओं एवं गतिविधियों में किस प्रकार उपयोग किया जाएगा, इसका उल्लेख करें।</p>
+          </div>
+        </div>
+        <div class="numbered-list" id="practicalList"></div>
+        <div class="add-row-wrap">
+          <button type="button" class="btn btn-outline btn-sm" id="addPractical">+ बिंदु जोड़ें (Add Point)</button>
+        </div>
+      </section>
+
+      <!-- Section 4: Action Plan and Strategy -->
+      <section class="form-section" aria-labelledby="sec-4">
+        <div class="section-header">
+          <div class="section-badge">4</div>
+          <div>
+            <h2 id="sec-4">कार्ययोजना एवं रणनीति (Action Plan and Strategy)<span class="req">*</span></h2>
+            <p>प्रशिक्षण से प्राप्त सीख को कार्यक्षेत्र में लागू करने हेतु प्रस्तावित कार्ययोजना का विवरण दें। (कम से कम 1 पंक्ति भरें)</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="action-table">
+            <thead>
+              <tr>
+                <th style="width: 48px; text-align: center;">क्र.<br />सं.</th>
+                <th>प्रस्तावित गतिविधि<small>(Proposed Activity)</small></th>
+                <th>कार्यान्वयन की रणनीति<small>(Implementation Strategy)</small></th>
+                <th style="width: 150px;">समय-सीमा<small>(Timeline)</small></th>
+                <th>अपेक्षित आउटपुट<small>(Expected Output)</small></th>
+                <th style="width: 44px;"></th>
+              </tr>
+            </thead>
+            <tbody id="actionPlanBody"></tbody>
+          </table>
+        </div>
+        <div class="add-row-wrap">
+          <button type="button" class="btn btn-outline btn-sm" id="addActionRow">+ पंक्ति जोड़ें (Add Row)</button>
+        </div>
+      </section>
+
+      <!-- Section 5: Target Beneficiaries -->
+      <section class="form-section" aria-labelledby="sec-5">
+        <div class="section-header">
+          <div class="section-badge">5</div>
+          <div>
+            <h2 id="sec-5">संभावित लाभार्थी (Target Beneficiaries)<span class="req">*</span></h2>
+            <p>प्रशिक्षण से प्राप्त ज्ञान एवं कौशल के प्रभाव से लाभान्वित होने वाले हितधारकों का उल्लेख करें। (उदाहरण: विद्यार्थी, शिक्षक, प्रधानाचार्य, विद्यालय, विभागीय अधिकारी एवं अन्य संबंधित हितधारक)</p>
+          </div>
+        </div>
+        <div class="chip-group" id="beneficiaryChips">
+          <label class="chip"><input type="checkbox" value="विद्यार्थी" /> <span>विद्यार्थी</span></label>
+          <label class="chip"><input type="checkbox" value="शिक्षक" /> <span>शिक्षक</span></label>
+          <label class="chip"><input type="checkbox" value="प्रधानाचार्य" /> <span>प्रधानाचार्य</span></label>
+          <label class="chip"><input type="checkbox" value="विद्यालय" /> <span>विद्यालय</span></label>
+          <label class="chip"><input type="checkbox" value="विभागीय अधिकारी" /> <span>विभागीय अधिकारी</span></label>
+          <label class="chip"><input type="checkbox" value="समुदाय / अभिभावक" /> <span>समुदाय / अभिभावक</span></label>
+        </div>
+        <div class="field">
+          <textarea id="beneficiaries" name="beneficiaries" required rows="3" placeholder="संभावित लाभार्थियों एवं उनसे संबंधित विवरण लिखें..."></textarea>
+        </div>
+      </section>
+
+      <!-- Section 6: Expected Outcomes and Impact -->
+      <section class="form-section" aria-labelledby="sec-6">
+        <div class="section-header">
+          <div class="section-badge">6</div>
+          <div>
+            <h2 id="sec-6">अपेक्षित परिणाम एवं प्रभाव (Expected Outcomes and Impact)<span class="req">*</span></h2>
+            <p>प्रशिक्षण के उपरांत कार्यक्षमता, गुणवत्ता, दक्षता एवं विभागीय कार्यों में होने वाले संभावित प्रभावों का उल्लेख करें।</p>
+          </div>
+        </div>
+        <div class="numbered-list" id="outcomesList"></div>
+        <div class="add-row-wrap">
+          <button type="button" class="btn btn-outline btn-sm" id="addOutcome">+ बिंदु जोड़ें (Add Point)</button>
+        </div>
+      </section>
+
+      <!-- Section 7: Training Experience and Suggestions -->
+      <section class="form-section" aria-labelledby="sec-7">
+        <div class="section-header">
+          <div class="section-badge">7</div>
+          <div>
+            <h2 id="sec-7">प्रशिक्षण के अनुभव एवं सुझाव (Training Experience and Suggestions)<span class="req">*</span></h2>
+            <p>प्रशिक्षण की प्रमुख विशेषताएँ एवं उपयोगिता, प्रशिक्षण के दौरान सामने आई महत्वपूर्ण जानकारियाँ/अनुभव, भविष्य में इस प्रकार के प्रशिक्षण को और अधिक प्रभावी बनाने हेतु सुझाव।</p>
+          </div>
+        </div>
+        <div class="field">
+          <textarea id="experience" name="experience" required rows="4" placeholder="अपने अनुभव एवं सुझाव यहाँ विस्तार से लिखें..."></textarea>
+        </div>
+      </section>
+
+      <!-- Section 8: Supporting Documents and Photographs -->
+      <section class="form-section" aria-labelledby="sec-8">
+        <div class="section-header">
+          <div class="section-badge">8</div>
+          <div>
+            <h2 id="sec-8">संलग्नक एवं फोटोग्राफ (Supporting Documents and Photographs)</h2>
+            <p>प्रशिक्षण से संबंधित निम्नलिखित दस्तावेज, यदि उपलब्ध हों, तो रिपोर्ट के साथ संलग्न करें। (वैकल्पिक, अधिकतम 5 MB प्रति फ़ाइल / कुल 15 MB)</p>
+          </div>
+        </div>
+
+        <div class="upload-grid">
+          <div class="upload-card" data-dropzone="photos">
+            <div class="upload-card-head">
+              <div>
+                <div class="upload-title">1. प्रशिक्षण कार्यक्रम के दौरान लिए गए फोटोग्राफ (Photographs)</div>
+                <div class="upload-sub">JPG, PNG, WebP (अधिकतम 10 फ़ोटो — बड़े फ़ोटो अपने आप compress हो जाएंगे)</div>
+              </div>
+              <label class="file-btn">
+                + फ़ोटो चुनें
+                <input type="file" id="photosInput" accept="image/*" multiple />
+              </label>
+            </div>
+            <div class="file-list" id="photosList"></div>
+          </div>
+
+          <div class="upload-card" data-dropzone="certificate">
+            <div class="upload-card-head">
+              <div>
+                <div class="upload-title">2. प्रशिक्षण प्रमाण-पत्र (Training Certificate)</div>
+                <div class="upload-sub">PDF या Image फ़ाइल (1 फ़ाइल)</div>
+              </div>
+              <label class="file-btn">
+                + प्रमाण-पत्र चुनें
+                <input type="file" id="certificateInput" accept=".pdf,image/*" />
+              </label>
+            </div>
+            <div class="file-list" id="certificateList"></div>
+          </div>
+
+          <div class="upload-card" data-dropzone="documents">
+            <div class="upload-card-head">
+              <div>
+                <div class="upload-title">3. प्रस्तुति, अध्ययन सामग्री अथवा अन्य महत्वपूर्ण दस्तावेज (Presentations / Study Material)</div>
+                <div class="upload-sub">PDF, PPT, PPTX, DOC, DOCX, XLS, XLSX या Image (अधिकतम 5 फ़ाइलें)</div>
+              </div>
+              <label class="file-btn">
+                + दस्तावेज चुनें
+                <input type="file" id="documentsInput" accept=".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,image/*" multiple />
+              </label>
+            </div>
+            <div class="file-list" id="documentsList"></div>
+          </div>
+        </div>
+        <div class="field-hint" id="totalUploadInfo" style="margin-top: 8px;">कुल संलग्न फ़ाइल आकार: 0 MB / 15 MB</div>
+      </section>
+
+      <!-- Submission Date & Digital Declaration Signature -->
+      <section class="form-section" aria-labelledby="sec-sign">
+        <div class="section-header">
+          <div class="section-badge">✓</div>
+          <div>
+            <h2 id="sec-sign">घोषणा एवं प्रस्तुति (Declaration &amp; Submission)</h2>
+            <p>रिपोर्ट प्रस्तुत करने की तिथि एवं डिजिटल हस्ताक्षर (पूरा नाम टाइप करके घोषणा करें)।</p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="submissionDate">
+              रिपोर्ट प्रस्तुत करने की तिथि (Date of Submission)<span class="req">*</span>
+            </label>
+            <input type="date" id="submissionDate" name="submissionDate" required />
+          </div>
+
+          <div class="field">
+            <label for="signatureName">
+              प्रतिभागी के हस्ताक्षर — पूरा नाम टाइप करें (Digital Declaration)<span class="req">*</span>
+            </label>
+            <input type="text" id="signatureName" name="signatureName" required placeholder="प्रतिभागी का पूरा नाम लिखें" />
+          </div>
+        </div>
+
+        <div class="declaration-box">
+          <label class="checkbox-line">
+            <input type="checkbox" id="declarationCheck" required />
+            <span>
+              मैं प्रमाणित करता/करती हूँ कि उपरोक्त प्रशिक्षण रिपोर्ट में दी गई सभी जानकारी मेरी जानकारी एवं विश्वास के अनुसार सत्य एवं पूर्ण है। मेरा टाइप किया गया नाम मेरे डिजिटल हस्ताक्षर के रूप में मान्य होगा।
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <div class="submit-bar">
+        <div class="field-hint">
+          सभी <strong>*</strong> चिह्नित फ़ील्ड भरना अनिवार्य है। सबमिट होते ही PDF रिपोर्ट और संलग्नक सुरक्षित रूप से Google Drive में सेव होंगे।
+        </div>
+        <div class="submit-bar-actions">
+          <button type="button" class="btn btn-outline" id="btnPrintPreview">प्रिंट / PDF प्रिव्यू</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmit">रिपोर्ट सबमिट करें (Submit Report)</button>
+        </div>
+      </div>
+    </form>
+
+    <!-- Confirmation Screen -->
+    <section class="success-card hidden" id="successCard" aria-live="polite">
+      <div class="success-icon">✓</div>
+      <h2>रिपोर्ट सफलतापूर्वक सबमिट हो गई!</h2>
+      <p style="margin: 0; color: var(--text-muted);">आपकी प्रशिक्षण रिपोर्ट सफलतापूर्वक दर्ज कर ली गई है एवं PDF रिपोर्ट तैयार हो गई है।</p>
+      <div class="ref-pill" id="resultRefId">Ref ID: -</div>
+
+      <div class="summary-meta" id="resultSummary"></div>
+
+      <div class="result-links" id="resultLinks"></div>
+
+      <div style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
+        <button type="button" class="btn btn-outline" id="btnPrintSuccess">प्रिंट / PDF कॉपी सेव करें</button>
+        <button type="button" class="btn btn-primary" id="btnSubmitAnother">नई रिपोर्ट भरें</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    प्रशिक्षण प्रतिवेदन | Training Report
+  </footer>
+
+  <!-- Loading Overlay -->
+  <div class="overlay hidden" id="loadingOverlay" role="status" aria-live="polite">
+    <div class="overlay-card">
+      <div class="spinner"></div>
+      <h3 id="loadingTitle">रिपोर्ट सबमिट हो रही है...</h3>
+      <p id="loadingMessage">कृपया प्रतीक्षा करें। दस्तावेज अपलोड और PDF रिपोर्ट तैयार हो रही है।</p>
+    </div>
+  </div>
+
+  <!-- Printable Official Format -->
+  <div class="print-view" id="printView"></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
