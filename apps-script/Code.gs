@@ -16,7 +16,7 @@
  *   GROQ_MODEL                       optional: override the Groq model
  */
 
-const BACKEND_VERSION = "2.2.0";
+const BACKEND_VERSION = "2.2.1";
 
 const CONFIG = {
   // Sheet name inside the bound Google Spreadsheet (or specify SPREADSHEET_ID below)
@@ -1185,9 +1185,11 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
 
   const refPara = body.appendParagraph("Submission ID: " + submissionId);
   refPara.setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
-  refPara.editAsText().setFontFamily(FONT_FAMILY).setFontSize(8.5).setForegroundColor("#555555");
+  refPara.editAsText().setUnderline(false).setFontFamily(FONT_FAMILY).setFontSize(8.5).setForegroundColor("#555555");
   refPara.setSpacingAfter(4);
 
+  // Google Docs copies formatting to every paragraph appended after this one,
+  // so each later block sets setUnderline(false) itself.
   const titlePara = body.appendParagraph("प्रशिक्षण रिपोर्ट (TRAINING REPORT)");
   titlePara.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
   titlePara.editAsText().setFontFamily(FONT_FAMILY).setFontSize(15).setBold(true).setUnderline(true).setForegroundColor("#111111");
@@ -1197,7 +1199,7 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
     "प्रशिक्षण कार्यक्रम में प्रतिभाग करने वाले अधिकारियों द्वारा प्रशिक्षण उपरांत प्रस्तुत किया जाने वाला रिपोर्ट प्रारूप"
   );
   subPara.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
-  subPara.editAsText().setFontFamily(FONT_FAMILY).setFontSize(10).setForegroundColor("#222222");
+  subPara.editAsText().setUnderline(false).setFontFamily(FONT_FAMILY).setFontSize(10).setForegroundColor("#222222");
   subPara.setSpacingAfter(12);
 
   addHeading_(body, "प्रशिक्षण संबंधी सामान्य विवरण (General Information)", FONT_FAMILY);
@@ -1232,8 +1234,8 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
     const c1 = genTable.getCell(r, 1);
     c0.setBackgroundColor("#f3f6fa").setPaddingTop(5).setPaddingBottom(5).setPaddingLeft(7).setPaddingRight(7);
     c1.setPaddingTop(5).setPaddingBottom(5).setPaddingLeft(7).setPaddingRight(7);
-    c0.editAsText().setFontFamily(FONT_FAMILY).setFontSize(9.5).setBold(true);
-    c1.editAsText().setFontFamily(FONT_FAMILY).setFontSize(9.5).setBold(false);
+    c0.editAsText().setUnderline(false).setFontFamily(FONT_FAMILY).setFontSize(9.5).setBold(true);
+    c1.editAsText().setUnderline(false).setFontFamily(FONT_FAMILY).setFontSize(9.5).setBold(false);
   }
 
   addHeading_(body, "1. प्रशिक्षण का उद्देश्य (Objectives of the Training)", FONT_FAMILY);
@@ -1272,7 +1274,7 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
     for (let c = 0; c < 5; c++) {
       const cell = apTable.getCell(r, c);
       cell.setPaddingTop(5).setPaddingBottom(5).setPaddingLeft(5).setPaddingRight(5);
-      const t = cell.editAsText().setFontFamily(FONT_FAMILY).setFontSize(8.8);
+      const t = cell.editAsText().setUnderline(false).setFontFamily(FONT_FAMILY).setFontSize(8.8);
       if (r === 0) {
         cell.setBackgroundColor("#eaf1f9");
         t.setBold(true);
@@ -1310,7 +1312,7 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
   signTable.setBorderWidth(0);
   signTable.setColumnWidth(0, 250);
   signTable.setColumnWidth(1, 257);
-  signTable.getCell(0, 0).editAsText().setFontFamily(FONT_FAMILY).setFontSize(9.5).setBold(true);
+  signTable.getCell(0, 0).editAsText().setUnderline(false).setFontFamily(FONT_FAMILY).setFontSize(9.5).setBold(true);
   const sigCell = signTable.getCell(0, 1);
   for (let k = 0; k < sigCell.getNumChildren(); k++) {
     const child = sigCell.getChild(k);
@@ -1318,18 +1320,18 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
       child.asParagraph().setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
     }
   }
-  sigCell.editAsText().setFontFamily(FONT_FAMILY).setFontSize(9.5).setBold(true);
+  sigCell.editAsText().setUnderline(false).setFontFamily(FONT_FAMILY).setFontSize(9.5).setBold(true);
 
   const declNote = body.appendParagraph(
     "घोषणा: मैं प्रमाणित करता/करती हूँ कि उपरोक्त प्रशिक्षण रिपोर्ट में दी गई सभी जानकारी मेरी जानकारी एवं विश्वास के अनुसार सत्य एवं पूर्ण है।"
   );
   declNote.setSpacingBefore(6);
-  declNote.editAsText().setFontFamily(FONT_FAMILY).setFontSize(8.2).setItalic(true).setForegroundColor("#555555");
+  declNote.editAsText().setUnderline(false).setFontFamily(FONT_FAMILY).setFontSize(8.2).setItalic(true).setForegroundColor("#555555");
 
   const footer = doc.addFooter();
   const fp = footer.appendParagraph("प्रशिक्षण प्रतिवेदन | Training Report");
   fp.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
-  fp.editAsText().setFontFamily(FONT_FAMILY).setFontSize(8.5).setForegroundColor("#666666");
+  fp.editAsText().setUnderline(false).setItalic(false).setFontFamily(FONT_FAMILY).setFontSize(8.5).setForegroundColor("#666666");
 
   doc.saveAndClose();
   const docId = doc.getId();
@@ -1362,14 +1364,14 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
 function addHeading_(body, text, fontFamily) {
   const p = body.appendParagraph(text);
   p.setSpacingBefore(12).setSpacingAfter(2);
-  p.editAsText().setFontFamily(fontFamily).setFontSize(11).setBold(true).setForegroundColor("#14365d");
+  p.editAsText().setUnderline(false).setFontFamily(fontFamily).setFontSize(11).setBold(true).setForegroundColor("#14365d");
   return p;
 }
 
 function addDesc_(body, text, fontFamily) {
   const p = body.appendParagraph(text);
   p.setSpacingAfter(4);
-  p.editAsText().setFontFamily(fontFamily).setFontSize(8.8).setForegroundColor("#444444");
+  p.editAsText().setUnderline(false).setFontFamily(fontFamily).setFontSize(8.8).setForegroundColor("#444444");
   return p;
 }
 
@@ -1380,26 +1382,26 @@ function addBoxedText_(body, text, fontFamily) {
   tbl.setColumnWidth(0, 507);
   const cell = tbl.getCell(0, 0);
   cell.setPaddingTop(6).setPaddingBottom(6).setPaddingLeft(8).setPaddingRight(8);
-  cell.editAsText().setFontFamily(fontFamily).setFontSize(9.5).setForegroundColor("#111111");
+  cell.editAsText().setUnderline(false).setFontFamily(fontFamily).setFontSize(9.5).setForegroundColor("#111111");
 }
 
 function addNumberedParagraphs_(body, items, fontFamily) {
   const list = Array.isArray(items) ? items.filter(function (v) { return String(v || "").trim() !== ""; }) : [];
   if (list.length === 0) {
-    body.appendParagraph("-").editAsText().setFontFamily(fontFamily).setFontSize(9.5);
+    body.appendParagraph("-").editAsText().setUnderline(false).setFontFamily(fontFamily).setFontSize(9.5);
     return;
   }
   for (let i = 0; i < list.length; i++) {
     const p = body.appendParagraph(i + 1 + ".  " + list[i]);
     p.setIndentStart(14).setIndentFirstLine(0).setSpacingAfter(3);
-    p.editAsText().setFontFamily(fontFamily).setFontSize(9.5);
+    p.editAsText().setUnderline(false).setFontFamily(fontFamily).setFontSize(9.5);
   }
 }
 
 function addAttachmentLine_(body, label, files, fontFamily) {
   const p = body.appendParagraph(label + " ");
   p.setIndentStart(12).setSpacingAfter(3);
-  p.editAsText().setFontFamily(fontFamily).setFontSize(9.3).setBold(true);
+  p.editAsText().setUnderline(false).setFontFamily(fontFamily).setFontSize(9.3).setBold(true);
   if (!files || files.length === 0) {
     p.appendText("संलग्न नहीं").setBold(false).setForegroundColor("#666666");
     return;
