@@ -2253,6 +2253,7 @@ textarea {
 .master-list {
   display: grid;
   gap: 8px;
+  margin-top: 12px;
   max-height: 340px;
   overflow-y: auto;
 }
@@ -2310,9 +2311,8 @@ textarea {
   padding: 6px 0;
 }
 
-#btnMasterNew:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+.master-list:empty {
+  display: none;
 }
 
 /* ===== Print Layout - mirrors Training_Report_Format.docx ===== */

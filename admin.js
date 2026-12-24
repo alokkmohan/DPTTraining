@@ -37,14 +37,12 @@
     overlay: $("adminOverlay"),
     overlayTitle: $("overlayTitle"),
     overlayText: $("overlayText"),
-    masterInfo: $("masterInfo"),
     masterList: $("masterList"),
     btnMasterNew: $("btnMasterNew")
   };
 
   let records = [];
   let masterReports = [];
-  let masterEnabled = false;
   let filtered = [];
   let lastFocus = null;
 
@@ -235,7 +233,6 @@
       });
       els.dashUpdated.textContent = "अंतिम अपडेट: " + (res.generatedAt || new Date().toLocaleString("en-IN")) + " · लॉगिन: " + (s.username || "");
       masterReports = Array.isArray(res.masterReports) ? res.masterReports : [];
-      masterEnabled = Boolean(res.masterEnabled);
       fillFilterOptions();
       renderStats();
       renderMasterPanel();
@@ -483,12 +480,8 @@
   }
 
   function renderMasterPanel() {
-    els.btnMasterNew.disabled = !masterEnabled;
-    els.masterInfo.textContent = masterEnabled
-      ? "रोज़ सुबह लगभग 10 बजे नई रिपोर्ट आने पर सभी रिपोर्ट से अपने आप बनती है। बटन से अभी ऊपर फ़िल्टर की गई रिपोर्ट से बना सकते हैं।"
-      : "Gemini API key सेव नहीं है। Apps Script → Script Properties में GEMINI_API_KEY जोड़ें।";
     if (!masterReports.length) {
-      els.masterList.innerHTML = `<div class="master-empty">अभी तक कोई मास्टर रिपोर्ट नहीं बनी है।</div>`;
+      els.masterList.innerHTML = "";
       return;
     }
     els.masterList.innerHTML = masterReports
@@ -528,7 +521,7 @@
     const rep = m.report || {};
     const st = m.stats || {};
     lastFocus = document.activeElement;
-    els.detailName.textContent = "AI मास्टर रिपोर्ट";
+    els.detailName.textContent = "Master Report";
     els.detailSub.textContent = [m.createdAt, m.kind, (m.used || 0) + " रिपोर्ट", m.scope].filter(Boolean).join(" · ");
 
     const districts = Array.isArray(st.districts) ? st.districts : [];
@@ -597,13 +590,13 @@
     const s = getSession();
     if (!s) return logout("कृपया पुनः लॉगिन करें।");
     if (!filtered.length) {
-      showError("मास्टर रिपोर्ट के लिए कोई रिपोर्ट नहीं है।");
+      showError("Master Report के लिए कोई रिपोर्ट नहीं है।");
       return;
     }
     const scope = describeFilters();
-    if (!window.confirm(`${filtered.length} रिपोर्ट (${scope}) से AI मास्टर रिपोर्ट बनेगी। इसमें 1-3 मिनट लग सकते हैं। आगे बढ़ें?`)) return;
+    if (!window.confirm(`${filtered.length} रिपोर्ट (${scope}) से Master Report बनेगी। इसमें 1-3 मिनट लग सकते हैं। आगे बढ़ें?`)) return;
     showError("");
-    setLoading(true, "AI मास्टर रिपोर्ट तैयार हो रही है...", "इसमें 1-3 मिनट लग सकते हैं। कृपया यह पेज बंद न करें।");
+    setLoading(true, "Master Report तैयार हो रही है...", "इसमें 1-3 मिनट लग सकते हैं। कृपया यह पेज बंद न करें।");
     try {
       const res = await post({ action: "masterReport", token: s.token, ids: filtered.map((r) => r.id), scope: scope }, 340000);
       if (res.status === "auth_error") return logout(res.message);

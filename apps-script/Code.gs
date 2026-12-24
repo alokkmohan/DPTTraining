@@ -150,6 +150,98 @@ function setup() {
 }
 
 /**
+ * One-time clean-up of demo/test data. Run from the editor: choose clearDemoData → Run.
+ * Removes every submission whose Submission ID date is on or before DEMO_CUTOFF: its Sheet row
+ * and its Drive folder (moved to Drive trash, restorable for 30 days), plus master reports made
+ * on or before that date. Submissions after that date are never touched.
+ */
+const DEMO_CUTOFF = "20261224"; // yyyyMMdd
+
+function clearDemoData() {
+  const isDemoId = function (id) {
+    const m = String(id || "").match(/^TR-(\d{8})-\d+$/);
+    return Boolean(m && m[1] <= DEMO_CUTOFF);
+  };
+  const stampDay = function (s) {
+    const m = String(s || "").match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    return m ? m[3] + m[2] + m[1] : "";
+  };
+  const deleteRows = function (sheet, keepFn) {
+    const last = sheet.getLastRow();
+    if (last < 2) return 0;
+    if (sheet.getMaxRows() <= last) sheet.insertRowAfter(last); // a sheet must keep one non-frozen row
+    const width = sheet.getLastColumn();
+    const values = sheet.getRange(1, 1, last, width).getDisplayValues();
+    let n = 0;
+    for (let r = last; r >= 2; r--) {
+      if (!keepFn(values[0], values[r - 1])) {
+        sheet.deleteRow(r);
+        n++;
+      }
+    }
+    return n;
+  };
+
+  const result = { sheetRows: 0, folders: 0, masterRows: 0, masterFiles: 0 };
+
+  withLock_(30000, function () {
+    // 1. Report rows
+    result.sheetRows = deleteRows(getOrCreateSheet_(), function (headers, row) {
+      const col = headers.indexOf("Submission ID");
+      return col === -1 || !isDemoId(row[col]);
+    });
+    // 2. Master report rows
+    const ms = getSpreadsheet_().getSheetByName(CONFIG.MASTER_SHEET_NAME);
+    if (ms) {
+      result.masterRows = deleteRows(ms, function (headers, row) {
+        const day = stampDay(row[0]);
+        return !day || day > DEMO_CUTOFF;
+      });
+    }
+  });
+
+  // 3. Drive: submission folders (root / yyyy-MM / Wing_Name_TR-...) and old master report files
+  const root = getOrCreateRootFolder_();
+  const parents = root.searchFolders("trashed = false");
+  while (parents.hasNext()) {
+    const parent = parents.next();
+    if (parent.getName() === CONFIG.MASTER_FOLDER_NAME) {
+      const files = parent.searchFiles("trashed = false");
+      while (files.hasNext()) {
+        const f = files.next();
+        const m = f.getName().match(/^AI_Master_Report_(\d{8})_/);
+        if (m && m[1] <= DEMO_CUTOFF) {
+          f.setTrashed(true);
+          result.masterFiles++;
+        }
+      }
+      continue;
+    }
+    const subs = parent.searchFolders("trashed = false");
+    while (subs.hasNext()) {
+      const f = subs.next();
+      const m = f.getName().match(/(TR-\d{8}-\d+)$/);
+      if (m && isDemoId(m[1])) {
+        f.setTrashed(true);
+        result.folders++;
+      }
+    }
+    if (!parent.searchFolders("trashed = false").hasNext() && !parent.searchFiles("trashed = false").hasNext()) {
+      parent.setTrashed(true);
+    }
+  }
+
+  // 4. The daily master report counts new reports from here
+  PropertiesService.getScriptProperties().setProperty("MASTER_LAST_TOTAL", String(readRecords_().length));
+
+  Logger.log(
+    "Demo data removed: " + result.sheetRows + " report rows, " + result.folders + " Drive folders (in Drive trash), " +
+      result.masterRows + " master report rows, " + result.masterFiles + " master report files (in Drive trash)."
+  );
+  return result;
+}
+
+/**
  * Run from the editor after adding GROQ_API_KEY to check that the AI review works.
  */
 function testAiReview() {
