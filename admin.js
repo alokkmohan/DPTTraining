@@ -95,7 +95,7 @@
       // Backend older than 2.0.0 treats every request as a report submission
       if (json && json.status === "error" && /आवश्यक फ़ील्ड खाली है/.test(json.message || "")) {
         throw new Error(
-          "Apps Script का नया version (2.1.0) अभी deploy नहीं हुआ है। Apps Script में नया Code.gs पेस्ट करके Deploy → Manage deployments → Edit → New version → Deploy करें।"
+          "Apps Script का नया version अभी deploy नहीं हुआ है। Apps Script में नया Code.gs पेस्ट करके Deploy → Manage deployments → Edit → New version → Deploy करें।"
         );
       }
       return json;
@@ -281,7 +281,7 @@
       { label: "जनपद (कवर)", value: districts + " / 75" },
       { label: "AI: उपयुक्त", value: count((r) => r._ai === "pass"), cls: "st-success" },
       { label: "AI: सुधार योग्य", value: count((r) => r._ai === "improve"), cls: "st-warning" },
-      { label: "AI जाँच नहीं हुई", value: count((r) => r._ai === "none") }
+      { label: "AI: अस्वीकृत", value: count((r) => r._ai === "reject"), cls: "st-danger" }
     ];
     els.statGrid.innerHTML = cards
       .map((c) => `<div class="stat-card ${c.cls || ""}"><div class="stat-value">${escapeHtml(c.value)}</div><div class="stat-label">${escapeHtml(c.label)}</div></div>`)

@@ -16,7 +16,7 @@
  *   GROQ_MODEL                       optional: override the Groq model
  */
 
-const BACKEND_VERSION = "2.1.0";
+const BACKEND_VERSION = "2.2.0";
 
 const CONFIG = {
   // Sheet name inside the bound Google Spreadsheet (or specify SPREADSHEET_ID below)
@@ -71,8 +71,8 @@ const CONFIG = {
   // gpt-oss models return schema-checked JSON (strict mode); Llama models use JSON mode.
   GROQ_MODELS: ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
   CLAUDE_MODEL: "claude-opus-5-5",
-  // A report the AI marks "reject" cannot be submitted until it is corrected
-  AI_BLOCK_ON_REJECT: true,
+  // false: the AI never stops a submission; its verdict is recorded for the admin only
+  AI_BLOCK_ON_REJECT: false,
   // Protects the API key from abuse of the public endpoint
   AI_MAX_CALLS_PER_HOUR: 300,
 

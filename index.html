@@ -11,7 +11,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=13" />
+  <link rel="stylesheet" href="styles.css?v=14" />
 </head>
 <body>
   <header class="site-header">
@@ -535,7 +535,7 @@
 
           <div class="field">
             <label for="signatureName">डिजिटल हस्ताक्षर: पूरा नाम (Digital Signature)<span class="req">*</span></label>
-            <input type="text" id="signatureName" name="signatureName" required placeholder="प्रतिभागी का पूरा नाम लिखें" />
+            <input type="text" id="signatureName" name="signatureName" required placeholder="आपका पूरा नाम" />
             <div class="field-error" data-error-for="signatureName"></div>
           </div>
         </div>
@@ -586,7 +586,6 @@
       <div class="preview-body" id="previewBody"></div>
       <div class="preview-actions">
         <button type="button" class="btn btn-outline" id="btnEditFromPreview">✎ अपडेट करें (Update)</button>
-        <button type="button" class="btn btn-ghost" id="btnPrintFromPreview">प्रिंट प्रिव्यू</button>
         <button type="button" class="btn btn-primary" id="btnConfirmSubmit">✓ OK, रिपोर्ट सबमिट करें</button>
       </div>
     </section>
@@ -600,8 +599,7 @@
       <div class="summary-meta" id="resultSummary"></div>
       <div class="result-links" id="resultLinks"></div>
       <div class="success-actions">
-        <button type="button" class="btn btn-outline" id="btnPrintSuccess">प्रिंट / PDF कॉपी सेव करें</button>
-        <button type="button" class="btn btn-primary" id="btnSubmitAnother">नई रिपोर्ट भरें</button>
+        <button type="button" class="btn btn-outline" id="btnSubmitAnother">नई रिपोर्ट भरें</button>
       </div>
     </section>
   </main>
@@ -620,7 +618,7 @@
   <!-- Printable Official Format -->
   <div class="print-view" id="printView"></div>
 
-  <script src="config.js?v=13"></script>
-  <script src="app.js?v=13"></script>
+  <script src="config.js?v=14"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>

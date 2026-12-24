@@ -817,6 +817,20 @@
     $("trainingReportForm").classList.remove("hidden");
   }
 
+  // The signature field shows the officer's name from section 1 (as text and as the grey hint).
+  // It is filled in when empty, and follows a name change as long as it was not edited by hand.
+  let autoSignature = "";
+  function syncSignature() {
+    const sigEl = $("signatureName");
+    const name = $("participantName").value.trim().replace(/\s+/g, " ");
+    sigEl.placeholder = name || "आपका पूरा नाम";
+    const sig = sigEl.value.trim();
+    if (name && (!sig || sig === autoSignature)) {
+      sigEl.value = name;
+      autoSignature = name;
+    }
+  }
+
   function showStep(stepIndex, opts = {}) {
     const steps = getSteps();
     totalSteps = steps.length;
@@ -825,6 +839,7 @@
     showFormView();
     hideError();
     steps.forEach((sec, idx) => sec.classList.toggle("hidden", idx !== currentStep));
+    if (currentStep === steps.length - 1) syncSignature();
 
     $("btnPrevStep").classList.toggle("btn-invisible", currentStep === 0);
     const next = $("btnNextStep");
@@ -1226,6 +1241,7 @@
     $("experience").value = d.experience || "";
     $("submissionDate").value = d.submissionDate || getTodayISO();
     $("signatureName").value = d.signatureName || "";
+    if (d.signatureName && d.signatureName.trim() === String(d.participantName || "").trim()) autoSignature = d.signatureName.trim();
     $("declarationCheck").checked = Boolean(d.declarationAccepted);
     populateDefaultLists(d);
     syncDesignationOther();
@@ -1346,11 +1362,6 @@
       </div>
       <div class="pv-footer">प्रशिक्षण प्रतिवेदन | Training Report</div>
     `;
-  }
-
-  function printCurrentReport() {
-    buildPrintView(collectFormData(false), lastSubmissionResult);
-    window.print();
   }
 
   /* ==================== PREVIEW + AI REVIEW ==================== */
@@ -1616,10 +1627,7 @@
     });
     form.addEventListener("submit", (e) => e.preventDefault());
 
-    $("participantName").addEventListener("blur", () => {
-      const n = $("participantName").value.trim();
-      if (n && !$("signatureName").value.trim()) $("signatureName").placeholder = n;
-    });
+    $("participantName").addEventListener("blur", syncSignature);
 
     $("addKeySkill").addEventListener("click", () => createNumberedItem("keySkillsList").focus());
     $("addPractical").addEventListener("click", () => createNumberedItem("practicalList").focus());
@@ -1637,8 +1645,6 @@
     });
     $("btnEditFromPreview").addEventListener("click", handleEditFromPreview);
     $("btnConfirmSubmit").addEventListener("click", handleConfirmSubmit);
-    $("btnPrintFromPreview").addEventListener("click", printCurrentReport);
-    $("btnPrintSuccess").addEventListener("click", printCurrentReport);
     $("btnSubmitAnother").addEventListener("click", resetAll);
 
     // Jump links in preview, AI issues and word summaries
