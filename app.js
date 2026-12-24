@@ -88,15 +88,6 @@
 
   // Apply branding from config.js
   function initBranding() {
-    const deptBadge = $("deptBadge");
-    if (deptBadge) {
-      if (CFG.DEPARTMENT_LABEL) {
-        deptBadge.textContent = CFG.DEPARTMENT_LABEL;
-        deptBadge.classList.remove("hidden");
-      } else {
-        deptBadge.classList.add("hidden");
-      }
-    }
     if (CFG.REPORT_TITLE_HI) $("titleHi").textContent = CFG.REPORT_TITLE_HI;
     if (CFG.REPORT_TITLE_EN) $("titleEn").textContent = CFG.REPORT_TITLE_EN;
     if (CFG.REPORT_SUBTITLE) $("reportSubtitle").textContent = CFG.REPORT_SUBTITLE;
@@ -778,8 +769,11 @@
     $("printView").innerHTML = `
       ${refLine}
       <div class="pv-header">
-        <h1>${escapeHtml(CFG.REPORT_TITLE_HI || "प्रशिक्षण रिपोर्ट")} (${escapeHtml(CFG.REPORT_TITLE_EN || "TRAINING REPORT")})</h1>
-        <p>${escapeHtml(CFG.REPORT_SUBTITLE || "प्रशिक्षण कार्यक्रम में प्रतिभाग करने वाले अधिकारियों द्वारा प्रशिक्षण उपरांत प्रस्तुत किया जाने वाला रिपोर्ट प्रारूप")}</p>
+        <div class="pv-header-text">
+          <h1>${escapeHtml(CFG.REPORT_TITLE_HI || "प्रशिक्षण रिपोर्ट")} (${escapeHtml(CFG.REPORT_TITLE_EN || "TRAINING REPORT")})</h1>
+          <p>${escapeHtml(CFG.REPORT_SUBTITLE || "प्रशिक्षण कार्यक्रम में प्रतिभाग करने वाले अधिकारियों द्वारा प्रशिक्षण उपरांत प्रस्तुत किया जाने वाला रिपोर्ट प्रारूप")}</p>
+        </div>
+        <img src="assets/samagra-shiksha-logo.jpg" alt="समग्र शिक्षा" class="pv-header-logo" />
       </div>
 
       <div class="pv-heading">प्रशिक्षण संबंधी सामान्य विवरण (General Information)</div>
