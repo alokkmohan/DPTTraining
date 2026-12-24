@@ -10,7 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body>
   <header class="site-header">
@@ -141,6 +141,14 @@
               <span class="field-num">5.</span> प्रतिभागी का नाम (Participant Name)<span class="req">*</span>
             </label>
             <input type="text" id="participantName" name="participantName" required placeholder="अपना पूरा नाम लिखें" />
+          </div>
+
+          <div class="field grid-full">
+            <label for="participantEmail">
+              ईमेल आईडी (Email ID)<span class="req">*</span>
+            </label>
+            <input type="email" id="participantEmail" name="participantEmail" required placeholder="उदा. name@gmail.com" autocomplete="email" />
+            <div class="field-hint">सबमिट होने के बाद आपकी आधिकारिक PDF रिपोर्ट इसी ईमेल पर भेज दी जाएगी।</div>
           </div>
 
           <div class="field grid-full">
@@ -561,7 +569,7 @@
   <!-- Printable Official Format -->
   <div class="print-view" id="printView"></div>
 
-  <script src="config.js?v=9"></script>
-  <script src="app.js?v=9"></script>
+  <script src="config.js?v=10"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

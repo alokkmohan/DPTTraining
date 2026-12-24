@@ -31,6 +31,9 @@ const CONFIG = {
   // Generate and save editable Microsoft Word (.docx) file in Drive
   SAVE_WORD_FILE: true,
 
+  // Automatically email ONLY the PDF report copy to the participant
+  EMAIL_PDF_TO_PARTICIPANT: true,
+
   // Set true if you want to keep the editable Google Doc alongside the PDF & Word file
   KEEP_GOOGLE_DOC: false,
 
@@ -70,7 +73,9 @@ const SHEET_HEADERS = [
   "आधिकारिक PDF रिपोर्ट",
   "Drive फ़ोल्डर लिंक",
   "Raw JSON Backup",
-  "Word फ़ाइल (.docx)"
+  "Word फ़ाइल (.docx)",
+  "ईमेल आईडी (Email)",
+  "ईमेल स्थिति"
 ];
 
 /**
@@ -157,6 +162,43 @@ function doPost(e) {
       }
     }
 
+    // Email ONLY the official PDF attachment to the participant (no Word/Drive links)
+    let emailSent = false;
+    let emailStatus = "Skipped";
+    const recipient = String(data.participantEmail || "").trim();
+    if (CONFIG.EMAIL_PDF_TO_PARTICIPANT && recipient && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+      try {
+        const subject = "प्रशिक्षण रिपोर्ट (Training Report) — " + submissionId + " | " + (data.trainingName || "");
+        const htmlBody =
+          "<div style='font-family:sans-serif;line-height:1.6;color:#1b2430;max-width:600px;'>" +
+          "<h2 style='color:#14365d;margin-bottom:4px;'>प्रशिक्षण रिपोर्ट सफलतापूर्वक प्राप्त हुई</h2>" +
+          "<p style='margin-top:0;color:#556274;'>Submission ID: <strong>" + submissionId + "</strong></p>" +
+          "<p>प्रिय <strong>" + escapeEmailHtml_(data.participantName) + "</strong>,</p>" +
+          "<p>आपकी प्रशिक्षण रिपोर्ट सफलतापूर्वक दर्ज कर ली गई है। आपकी आधिकारिक <strong>PDF प्रति</strong> इस ईमेल के साथ संलग्न है।</p>" +
+          "<table style='border-collapse:collapse;width:100%;font-size:14px;margin:14px 0;'>" +
+          "<tr><td style='border:1px solid #d8e0ea;padding:8px;background:#f8fafc;width:38%;'><strong>प्रशिक्षण का नाम</strong></td><td style='border:1px solid #d8e0ea;padding:8px;'>" + escapeEmailHtml_(data.trainingName) + "</td></tr>" +
+          "<tr><td style='border:1px solid #d8e0ea;padding:8px;background:#f8fafc;'><strong>आयोजक संस्थान</strong></td><td style='border:1px solid #d8e0ea;padding:8px;'>" + escapeEmailHtml_(data.organizingInstitute) + "</td></tr>" +
+          "<tr><td style='border:1px solid #d8e0ea;padding:8px;background:#f8fafc;'><strong>अवधि</strong></td><td style='border:1px solid #d8e0ea;padding:8px;'>" + formatDisplayDate_(data.startDate) + " से " + formatDisplayDate_(data.endDate) + " तक</td></tr>" +
+          "<tr><td style='border:1px solid #d8e0ea;padding:8px;background:#f8fafc;'><strong>जनपद</strong></td><td style='border:1px solid #d8e0ea;padding:8px;'>" + escapeEmailHtml_(data.department) + "</td></tr>" +
+          "</table>" +
+          "<p style='color:#556274;font-size:13px;margin-top:20px;'>सादर,<br/><strong>प्रशिक्षण प्रतिवेदन प्रणाली | समग्र शिक्षा</strong></p>" +
+          "</div>";
+
+        MailApp.sendEmail({
+          to: recipient,
+          subject: subject,
+          htmlBody: htmlBody,
+          name: "प्रशिक्षण प्रतिवेदन | Samagra Shiksha",
+          attachments: [pdfResult.pdfFile.getBlob()]
+        });
+        emailSent = true;
+        emailStatus = "Sent (" + formatTimestamp_(new Date()) + ")";
+      } catch (mailErr) {
+        emailStatus = "Failed: " + (mailErr.message || String(mailErr)).slice(0, 120);
+        Logger.log("Email sending failed: " + mailErr);
+      }
+    }
+
     // Append row to Google Sheet (admin has PDF, Word .docx & Drive folder links)
     const sheet = getOrCreateSheet_();
     const backupCopy = JSON.parse(JSON.stringify(data));
@@ -190,7 +232,9 @@ function doPost(e) {
       pdfResult.pdfUrl,
       submissionFolder.getUrl(),
       JSON.stringify(backupCopy).slice(0, 45000),
-      pdfResult.docxUrl || ""
+      pdfResult.docxUrl || "",
+      recipient,
+      emailStatus
     ];
 
     sheet.appendRow(row);
@@ -203,7 +247,8 @@ function doPost(e) {
       status: "success",
       submissionId: submissionId,
       pdfUrl: pdfResult.pdfUrl,
-      pdfDownloadUrl: pdfDownloadUrl
+      pdfDownloadUrl: pdfDownloadUrl,
+      emailSent: emailSent
     });
   } catch (err) {
     Logger.log("doPost Error: " + err + "\n" + (err.stack || ""));
@@ -282,7 +327,7 @@ function getOrCreateSheet_() {
     sheet.getRange(1, 1, 1, SHEET_HEADERS.length).createFilter();
 
     // Helpful default column widths
-    const widths = [150, 145, 115, 220, 180, 140, 105, 105, 170, 160, 155, 200, 150, 260, 260, 260, 320, 220, 260, 260, 160, 200, 180, 200, 210, 210, 180, 210];
+    const widths = [150, 145, 115, 220, 180, 140, 105, 105, 170, 160, 155, 200, 150, 260, 260, 260, 320, 220, 260, 260, 160, 200, 180, 200, 210, 210, 180, 210, 210, 170];
     widths.forEach((w, idx) => sheet.setColumnWidth(idx + 1, w));
   } else if (sheet.getLastColumn() < SHEET_HEADERS.length) {
     // Safely append any newly added trailing headers to an existing sheet
@@ -698,6 +743,14 @@ function sanitizeFileName_(str) {
   return String(str || "attachment")
     .trim()
     .replace(/[\/\\:*?"<>|]+/g, "_");
+}
+
+function escapeEmailHtml_(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 function jsonResponse_(obj) {

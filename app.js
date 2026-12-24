@@ -517,6 +517,7 @@
       startDate: $("startDate").value,
       endDate: $("endDate").value,
       participantName: $("participantName").value.trim(),
+      participantEmail: ($("participantEmail")?.value || "").trim(),
       designation: getResolvedDesignation(),
       designationChoice: $("designation").value,
       departmentWing: wingEl ? wingEl.value : "",
@@ -569,6 +570,7 @@
         startDate: $("startDate").value,
         endDate: $("endDate").value,
         participantName: $("participantName").value,
+        participantEmail: $("participantEmail") ? $("participantEmail").value : "",
         designation: $("designation").value,
         designationOther: $("designationOther") ? $("designationOther").value : "",
         departmentWing: wingEl ? wingEl.value : "",
@@ -653,6 +655,9 @@
       $("startDate").value = draft.startDate || "";
       $("endDate").value = draft.endDate || "";
       $("participantName").value = draft.participantName || "";
+      if ($("participantEmail")) {
+        $("participantEmail").value = draft.participantEmail || "";
+      }
       $("designation").value = draft.designation || "";
       if ($("designationOther")) {
         $("designationOther").value = draft.designationOther || "";
@@ -804,6 +809,12 @@
         errors.push("5. प्रतिभागी का नाम");
         if (!firstInvalid) firstInvalid = $("participantName");
       }
+      const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!data.participantEmail || !emailRe.test(data.participantEmail)) {
+        if ($("participantEmail")) $("participantEmail").classList.add("invalid");
+        errors.push("सही ईमेल आईडी (Email ID)");
+        if (!firstInvalid) firstInvalid = $("participantEmail");
+      }
       if (!data.designationChoice) {
         $("designation").classList.add("invalid");
         errors.push("6. पदनाम");
@@ -921,6 +932,7 @@
       { id: "startDate", label: "प्रारंभ तिथि" },
       { id: "endDate", label: "समाप्ति तिथि" },
       { id: "participantName", label: "प्रतिभागी का नाम" },
+      { id: "participantEmail", label: "ईमेल आईडी (Email ID)" },
       { id: "department", label: "जनपद (District)" },
       { id: "objectives", label: "1. प्रशिक्षण का उद्देश्य" },
       { id: "beneficiaries", label: "5. संभावित लाभार्थी" },
@@ -1054,6 +1066,7 @@
         <tr><th>3. प्रशिक्षण का स्थान</th><td>${escapeHtml(data.trainingLocation)}</td></tr>
         <tr><th>4. प्रशिक्षण की अवधि</th><td>दिनांक ${formatDisplayDate(data.startDate)} से ${formatDisplayDate(data.endDate)} तक</td></tr>
         <tr><th>5. प्रतिभागी का नाम</th><td>${escapeHtml(data.participantName)}</td></tr>
+        <tr><th>ईमेल आईडी</th><td>${escapeHtml(data.participantEmail)}</td></tr>
         <tr><th>6. पदनाम</th><td>${escapeHtml(data.designation)}</td></tr>
         <tr><th>7. विभाग/कार्यालय</th><td>${data.departmentWing ? `<strong>${escapeHtml(data.departmentWing)}</strong> — ` : ""}${escapeHtml(data.department)}</td></tr>
         <tr><th>8. प्रशिक्षण का प्रकार</th><td>${typeText}</td></tr>
@@ -1166,6 +1179,7 @@
         <tr><th>3. प्रशिक्षण का स्थान</th><td>${escapeHtml(data.trainingLocation)}</td></tr>
         <tr><th>4. प्रशिक्षण की अवधि</th><td>${formatDisplayDate(data.startDate)} से ${formatDisplayDate(data.endDate)} तक</td></tr>
         <tr><th>5. प्रतिभागी का नाम</th><td>${escapeHtml(data.participantName)}</td></tr>
+        <tr><th>ईमेल आईडी</th><td>${escapeHtml(data.participantEmail)}</td></tr>
         <tr><th>6. पदनाम</th><td>${escapeHtml(data.designation)}</td></tr>
         <tr><th>7. विभाग/कार्यालय</th><td><strong>${escapeHtml(data.departmentWing)}</strong> — ${escapeHtml(data.department)}</td></tr>
         <tr><th>8. प्रशिक्षण का प्रकार</th><td>${escapeHtml(data.trainingType)}</td></tr>
@@ -1320,6 +1334,7 @@
     $("resultRefId").textContent = `Submission ID: ${result.submissionId || "Recorded"}`;
     $("resultSummary").innerHTML = `
       <div><strong>प्रतिभागी का नाम:</strong><span>${escapeHtml(data.participantName)}</span></div>
+      <div><strong>ईमेल आईडी:</strong><span>${escapeHtml(data.participantEmail || "—")}${result.emailSent ? " (PDF भेजी गई ✓)" : ""}</span></div>
       <div><strong>संवर्ग / विभाग:</strong><span>${escapeHtml(data.departmentWing)}${data.department ? " — " + escapeHtml(data.department) : ""}</span></div>
       <div><strong>प्रशिक्षण का नाम:</strong><span>${escapeHtml(data.trainingName)}</span></div>
       <div><strong>अवधि:</strong><span>${formatDisplayDate(data.startDate)} से ${formatDisplayDate(data.endDate)}</span></div>
