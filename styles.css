@@ -29,6 +29,7 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 115px;
   font-size: 16px;
 }
 
@@ -41,13 +42,17 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Header — full-width navy bar with Samagra Shiksha logo flush to right corner, matching header height */
+/* Header — sticky full-width navy bar with Samagra Shiksha logo flush to right corner, matching header height */
 .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
   width: 100%;
   background: linear-gradient(135deg, #14365d 0%, #1d4e89 100%);
   color: #fff;
   padding: 0;
   border-bottom: 4px solid #d49428;
+  box-shadow: 0 3px 12px rgba(20, 54, 93, 0.18);
 }
 
 .header-inner {
