@@ -23,7 +23,6 @@
     fWing: $("fWing"),
     fDistrict: $("fDistrict"),
     fDesignation: $("fDesignation"),
-    fAi: $("fAi"),
     fFrom: $("fFrom"),
     fTo: $("fTo"),
     resultCount: $("resultCount"),
@@ -140,21 +139,6 @@
     return k === "Basic" ? "बेसिक" : k === "Secondary" ? "माध्यमिक" : w || "-";
   }
 
-  function aiKey(v) {
-    const s = String(v || "");
-    if (s === "उपयुक्त") return "pass";
-    if (s === "सुधार योग्य") return "improve";
-    if (s === "अस्वीकृत") return "reject";
-    return "none";
-  }
-
-  function verdictBadge(r) {
-    const k = aiKey(r.aiVerdict);
-    const cls = k === "pass" ? "v-pass" : k === "improve" ? "v-improve" : k === "reject" ? "v-reject" : "";
-    const score = r.aiScore !== "" && r.aiScore != null && k !== "none" ? " · " + escapeHtml(r.aiScore) + "/10" : "";
-    return `<span class="verdict-badge ${cls}">${escapeHtml(r.aiVerdict || "-")}${score}</span>`;
-  }
-
   // "name: url" lines -> [{name, url}]
   function parseLinks(text) {
     return String(text || "")
@@ -238,7 +222,6 @@
       records.forEach((r) => {
         r._date = parseStamp(r.timestamp);
         r._wing = wingKey(r.wing);
-        r._ai = aiKey(r.aiVerdict);
         r._search = [r.participantName, r.email, r.mobile, r.id, r.district, r.designation].join(" ").toLowerCase();
       });
       els.dashUpdated.textContent = "अंतिम अपडेट: " + (res.generatedAt || new Date().toLocaleString("en-IN")) + " · लॉगिन: " + (s.username || "");
@@ -278,10 +261,7 @@
       { label: "बेसिक शिक्षा", value: count((r) => r._wing === "Basic") },
       { label: "माध्यमिक शिक्षा", value: count((r) => r._wing === "Secondary") },
       { label: "आज प्राप्त", value: count((r) => r._date && isoDay(r._date) === today) },
-      { label: "जनपद (कवर)", value: districts + " / 75" },
-      { label: "AI: उपयुक्त", value: count((r) => r._ai === "pass"), cls: "st-success" },
-      { label: "AI: सुधार योग्य", value: count((r) => r._ai === "improve"), cls: "st-warning" },
-      { label: "AI: अस्वीकृत", value: count((r) => r._ai === "reject"), cls: "st-danger" }
+      { label: "जनपद (कवर)", value: districts + " / 75" }
     ];
     els.statGrid.innerHTML = cards
       .map((c) => `<div class="stat-card ${c.cls || ""}"><div class="stat-value">${escapeHtml(c.value)}</div><div class="stat-label">${escapeHtml(c.label)}</div></div>`)
@@ -324,7 +304,6 @@
     const wing = els.fWing.value;
     const district = els.fDistrict.value;
     const desig = els.fDesignation.value;
-    const ai = els.fAi.value;
     const from = els.fFrom.value;
     const to = els.fTo.value;
 
@@ -333,7 +312,6 @@
       if (wing && r._wing !== wing) return false;
       if (district && r.district !== district) return false;
       if (desig && r.designation !== desig) return false;
-      if (ai && r._ai !== ai) return false;
       if (from || to) {
         if (!r._date) return false;
         const d = isoDay(r._date);
@@ -355,8 +333,6 @@
           <td data-label="जनपद">${escapeHtml(r.district || "-")}</td>
           <td data-label="संवर्ग">${escapeHtml(wingLabel(r.wing))}</td>
           <td data-label="सबमिट">${escapeHtml(r.timestamp || "-")}</td>
-          <td data-label="शब्द">${escapeHtml(r.totalWords || "-")}</td>
-          <td data-label="AI">${verdictBadge(r)}</td>
           <td data-label="PDF">${pdf ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(pdf)}" target="_blank" rel="noopener" data-stop="1">PDF</a>` : "-"}</td>
         </tr>`;
       })
@@ -367,7 +343,7 @@
   }
 
   function clearFilters() {
-    [els.fSearch, els.fWing, els.fDistrict, els.fDesignation, els.fAi, els.fFrom, els.fTo].forEach((el) => (el.value = ""));
+    [els.fSearch, els.fWing, els.fDistrict, els.fDesignation, els.fFrom, els.fTo].forEach((el) => (el.value = ""));
     applyFilters();
   }
 
@@ -421,7 +397,6 @@
       ["रिपोर्ट तिथि", r.submissionDate],
       ["ईमेल", r.email],
       ["मोबाइल", r.mobile],
-      ["कुल शब्द", r.totalWords],
       ["प्रशिक्षण", r.trainingName],
       ["अवधि", [r.startDate, r.endDate].filter(Boolean).join(" से ")],
       ["ईमेल स्थिति", r.emailStatus]
@@ -434,9 +409,6 @@
         ${link(r.folderUrl, "📁 Drive फ़ोल्डर")}
       </div>
       <div class="detail-grid">${info.map((p) => `<div><small>${escapeHtml(p[0])}</small>${escapeHtml(p[1] || "-")}</div>`).join("")}</div>
-
-      <div class="pv-inline-heading">AI गुणवत्ता जाँच ${verdictBadge(r)}</div>
-      <div class="ai-note-box">${escapeHtml(r.aiNote || "कोई टिप्पणी नहीं।")}</div>
 
       <div class="pv-inline-heading">1. प्रशिक्षण का उद्देश्य</div>
       ${boxHtml(d.objectives || t.objectives)}
@@ -496,10 +468,6 @@
       ["ईमेल", (r) => r.email],
       ["मोबाइल", (r) => r.mobile],
       ["प्रशिक्षण", (r) => r.trainingName],
-      ["कुल शब्द", (r) => r.totalWords],
-      ["AI जाँच", (r) => r.aiVerdict],
-      ["AI स्कोर", (r) => r.aiScore],
-      ["AI टिप्पणी", (r) => r.aiNote],
       ["1. उद्देश्य", (r) => r.text && r.text.objectives],
       ["2. प्रमुख कौशल", (r) => r.text && r.text.keySkills],
       ["3. व्यावहारिक उपयोग", (r) => r.text && r.text.practicalApplication],
@@ -539,7 +507,7 @@
       clearTimeout(searchTimer);
       searchTimer = setTimeout(applyFilters, 150);
     });
-    [els.fWing, els.fDistrict, els.fDesignation, els.fAi, els.fFrom, els.fTo].forEach((el) => el.addEventListener("change", applyFilters));
+    [els.fWing, els.fDistrict, els.fDesignation, els.fFrom, els.fTo].forEach((el) => el.addEventListener("change", applyFilters));
 
     els.resultBody.addEventListener("click", (e) => {
       if (e.target.closest("[data-stop]")) return;

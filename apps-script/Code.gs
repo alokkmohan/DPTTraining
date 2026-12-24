@@ -16,7 +16,7 @@
  *   GROQ_MODEL                       optional: override the Groq model
  */
 
-const BACKEND_VERSION = "2.2.1";
+const BACKEND_VERSION = "2.3.0";
 
 const CONFIG = {
   // Sheet name inside the bound Google Spreadsheet (or specify SPREADSHEET_ID below)
@@ -42,6 +42,10 @@ const CONFIG = {
   SHARE_PDF_WITH_LINK: true,
 
   TIMEZONE: "Asia/Kolkata",
+
+  // PDF header: logo (fetched once, then cached) and the office line under it
+  REPORT_LOGO_URL: "https://alokkmohan.github.io/DPTTraining/assets/samagra-shiksha-logo.jpg",
+  REPORT_OFFICE_LINE: "समग्र शिक्षा, लखनऊ (उत्तर प्रदेश)",
 
   // Quality rules - keep the same numbers as config.js -> QUALITY
   QUALITY: {
@@ -979,10 +983,6 @@ function readRecords_() {
       designation: get(row, "पदनाम"),
       wing: get(row, "शिक्षा संवर्ग (Basic / Secondary)"),
       district: get(row, "विभाग/कार्यालय"),
-      totalWords: get(row, "कुल शब्द"),
-      aiVerdict: get(row, "AI जाँच परिणाम"),
-      aiScore: get(row, "AI स्कोर (0-10)"),
-      aiNote: get(row, "AI टिप्पणी"),
       emailStatus: get(row, "ईमेल स्थिति"),
       signatureName: get(row, "डिजिटल हस्ताक्षर (नाम)"),
       pdfUrl: get(row, "आधिकारिक PDF रिपोर्ट"),
@@ -1183,24 +1183,41 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
 
   const FONT_FAMILY = "Noto Sans Devanagari";
 
+  // Google Docs copies formatting to each paragraph appended after another,
+  // so every block sets all of its text attributes through styleText_.
+  const CENTER = DocumentApp.HorizontalAlignment.CENTER;
+
   const refPara = body.appendParagraph("Submission ID: " + submissionId);
-  refPara.setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
-  refPara.editAsText().setUnderline(false).setFontFamily(FONT_FAMILY).setFontSize(8.5).setForegroundColor("#555555");
-  refPara.setSpacingAfter(4);
+  refPara.setAlignment(DocumentApp.HorizontalAlignment.RIGHT).setSpacingAfter(2);
+  styleText_(refPara.editAsText(), FONT_FAMILY, 8.5, { color: "#555555" });
 
-  // Google Docs copies formatting to every paragraph appended after this one,
-  // so each later block sets setUnderline(false) itself.
-  const titlePara = body.appendParagraph("प्रशिक्षण रिपोर्ट (TRAINING REPORT)");
-  titlePara.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
-  titlePara.editAsText().setFontFamily(FONT_FAMILY).setFontSize(15).setBold(true).setUnderline(true).setForegroundColor("#111111");
-  titlePara.setSpacingAfter(4);
+  const logo = getLogoBlob_();
+  if (logo) {
+    const logoPara = body.appendParagraph("");
+    logoPara.setAlignment(CENTER).setSpacingAfter(0);
+    const img = logoPara.appendInlineImage(logo);
+    const ratio = img.getHeight() / img.getWidth();
+    img.setWidth(170).setHeight(Math.round(170 * ratio));
+  }
 
-  const subPara = body.appendParagraph(
+  const officePara = body.appendParagraph(CONFIG.REPORT_OFFICE_LINE || "");
+  officePara.setAlignment(CENTER).setSpacingBefore(2).setSpacingAfter(8);
+  styleText_(officePara.editAsText(), FONT_FAMILY, 10.5, { bold: true, color: "#14365d" });
+
+  // Title band: dark blue cell with the bold title and the subtitle under it
+  const hero = body.appendTable([["प्रशिक्षण रिपोर्ट (TRAINING REPORT)"]]);
+  hero.setBorderWidth(0);
+  hero.setColumnWidth(0, 507);
+  const heroCell = hero.getCell(0, 0);
+  heroCell.setBackgroundColor("#14365d").setPaddingTop(10).setPaddingBottom(10).setPaddingLeft(12).setPaddingRight(12);
+  const heroTitle = heroCell.getChild(0).asParagraph();
+  heroTitle.setAlignment(CENTER).setSpacingAfter(3);
+  styleText_(heroTitle.editAsText(), FONT_FAMILY, 16, { bold: true, color: "#ffffff" });
+  const heroSub = heroCell.appendParagraph(
     "प्रशिक्षण कार्यक्रम में प्रतिभाग करने वाले अधिकारियों द्वारा प्रशिक्षण उपरांत प्रस्तुत किया जाने वाला रिपोर्ट प्रारूप"
   );
-  subPara.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
-  subPara.editAsText().setUnderline(false).setFontFamily(FONT_FAMILY).setFontSize(10).setForegroundColor("#222222");
-  subPara.setSpacingAfter(12);
+  heroSub.setAlignment(CENTER).setSpacingBefore(0).setSpacingAfter(0);
+  styleText_(heroSub.editAsText(), FONT_FAMILY, 9, { color: "#dbe6f3" });
 
   addHeading_(body, "प्रशिक्षण संबंधी सामान्य विवरण (General Information)", FONT_FAMILY);
 
@@ -1234,8 +1251,8 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
     const c1 = genTable.getCell(r, 1);
     c0.setBackgroundColor("#f3f6fa").setPaddingTop(5).setPaddingBottom(5).setPaddingLeft(7).setPaddingRight(7);
     c1.setPaddingTop(5).setPaddingBottom(5).setPaddingLeft(7).setPaddingRight(7);
-    c0.editAsText().setUnderline(false).setFontFamily(FONT_FAMILY).setFontSize(9.5).setBold(true);
-    c1.editAsText().setUnderline(false).setFontFamily(FONT_FAMILY).setFontSize(9.5).setBold(false);
+    styleText_(c0.editAsText(), FONT_FAMILY, 9.5, { bold: true });
+    styleText_(c1.editAsText(), FONT_FAMILY, 9.5);
   }
 
   addHeading_(body, "1. प्रशिक्षण का उद्देश्य (Objectives of the Training)", FONT_FAMILY);
@@ -1274,11 +1291,8 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
     for (let c = 0; c < 5; c++) {
       const cell = apTable.getCell(r, c);
       cell.setPaddingTop(5).setPaddingBottom(5).setPaddingLeft(5).setPaddingRight(5);
-      const t = cell.editAsText().setUnderline(false).setFontFamily(FONT_FAMILY).setFontSize(8.8);
-      if (r === 0) {
-        cell.setBackgroundColor("#eaf1f9");
-        t.setBold(true);
-      }
+      styleText_(cell.editAsText(), FONT_FAMILY, 8.8, { bold: r === 0 });
+      if (r === 0) cell.setBackgroundColor("#eaf1f9");
       if (c === 0) cell.getChild(0).asParagraph().setAlignment(DocumentApp.HorizontalAlignment.CENTER);
     }
   }
@@ -1312,7 +1326,7 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
   signTable.setBorderWidth(0);
   signTable.setColumnWidth(0, 250);
   signTable.setColumnWidth(1, 257);
-  signTable.getCell(0, 0).editAsText().setUnderline(false).setFontFamily(FONT_FAMILY).setFontSize(9.5).setBold(true);
+  styleText_(signTable.getCell(0, 0).editAsText(), FONT_FAMILY, 9.5, { bold: true });
   const sigCell = signTable.getCell(0, 1);
   for (let k = 0; k < sigCell.getNumChildren(); k++) {
     const child = sigCell.getChild(k);
@@ -1320,18 +1334,18 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
       child.asParagraph().setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
     }
   }
-  sigCell.editAsText().setUnderline(false).setFontFamily(FONT_FAMILY).setFontSize(9.5).setBold(true);
+  styleText_(sigCell.editAsText(), FONT_FAMILY, 9.5, { bold: true });
 
   const declNote = body.appendParagraph(
     "घोषणा: मैं प्रमाणित करता/करती हूँ कि उपरोक्त प्रशिक्षण रिपोर्ट में दी गई सभी जानकारी मेरी जानकारी एवं विश्वास के अनुसार सत्य एवं पूर्ण है।"
   );
   declNote.setSpacingBefore(6);
-  declNote.editAsText().setUnderline(false).setFontFamily(FONT_FAMILY).setFontSize(8.2).setItalic(true).setForegroundColor("#555555");
+  styleText_(declNote.editAsText(), FONT_FAMILY, 8.2, { italic: true, color: "#555555" });
 
   const footer = doc.addFooter();
   const fp = footer.appendParagraph("प्रशिक्षण प्रतिवेदन | Training Report");
   fp.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
-  fp.editAsText().setUnderline(false).setItalic(false).setFontFamily(FONT_FAMILY).setFontSize(8.5).setForegroundColor("#666666");
+  styleText_(fp.editAsText(), FONT_FAMILY, 8.5, { color: "#666666" });
 
   doc.saveAndClose();
   const docId = doc.getId();
@@ -1364,14 +1378,14 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
 function addHeading_(body, text, fontFamily) {
   const p = body.appendParagraph(text);
   p.setSpacingBefore(12).setSpacingAfter(2);
-  p.editAsText().setUnderline(false).setFontFamily(fontFamily).setFontSize(11).setBold(true).setForegroundColor("#14365d");
+  styleText_(p.editAsText(), fontFamily, 11, { bold: true, color: "#14365d" });
   return p;
 }
 
 function addDesc_(body, text, fontFamily) {
   const p = body.appendParagraph(text);
   p.setSpacingAfter(4);
-  p.editAsText().setUnderline(false).setFontFamily(fontFamily).setFontSize(8.8).setForegroundColor("#444444");
+  styleText_(p.editAsText(), fontFamily, 8.8, { color: "#444444" });
   return p;
 }
 
@@ -1382,37 +1396,71 @@ function addBoxedText_(body, text, fontFamily) {
   tbl.setColumnWidth(0, 507);
   const cell = tbl.getCell(0, 0);
   cell.setPaddingTop(6).setPaddingBottom(6).setPaddingLeft(8).setPaddingRight(8);
-  cell.editAsText().setUnderline(false).setFontFamily(fontFamily).setFontSize(9.5).setForegroundColor("#111111");
+  styleText_(cell.editAsText(), fontFamily, 9.5);
 }
 
 function addNumberedParagraphs_(body, items, fontFamily) {
   const list = Array.isArray(items) ? items.filter(function (v) { return String(v || "").trim() !== ""; }) : [];
   if (list.length === 0) {
-    body.appendParagraph("-").editAsText().setUnderline(false).setFontFamily(fontFamily).setFontSize(9.5);
+    styleText_(body.appendParagraph("-").editAsText(), fontFamily, 9.5);
     return;
   }
   for (let i = 0; i < list.length; i++) {
     const p = body.appendParagraph(i + 1 + ".  " + list[i]);
     p.setIndentStart(14).setIndentFirstLine(0).setSpacingAfter(3);
-    p.editAsText().setUnderline(false).setFontFamily(fontFamily).setFontSize(9.5);
+    styleText_(p.editAsText(), fontFamily, 9.5);
   }
 }
 
 function addAttachmentLine_(body, label, files, fontFamily) {
   const p = body.appendParagraph(label + " ");
   p.setIndentStart(12).setSpacingAfter(3);
-  p.editAsText().setUnderline(false).setFontFamily(fontFamily).setFontSize(9.3).setBold(true);
+  styleText_(p.editAsText(), fontFamily, 9.3, { bold: true });
   if (!files || files.length === 0) {
-    p.appendText("संलग्न नहीं").setBold(false).setForegroundColor("#666666");
+    p.appendText("संलग्न नहीं").setBold(false).setItalic(false).setUnderline(false).setForegroundColor("#666666");
     return;
   }
   for (let i = 0; i < files.length; i++) {
-    if (i > 0) p.appendText(", ").setBold(false);
+    if (i > 0) p.appendText(", ").setBold(false).setUnderline(false);
     p.appendText(files[i].name).setBold(false).setLinkUrl(files[i].url).setForegroundColor("#1d4e89").setUnderline(true);
   }
 }
 
 /* ==================== FORMATTING UTILITIES ==================== */
+
+// Sets every text attribute, so nothing carries over from the block above.
+function styleText_(text, fontFamily, size, opt) {
+  opt = opt || {};
+  return text
+    .setFontFamily(fontFamily)
+    .setFontSize(size)
+    .setBold(!!opt.bold)
+    .setItalic(!!opt.italic)
+    .setUnderline(false)
+    .setForegroundColor(opt.color || "#111111");
+}
+
+function getLogoBlob_() {
+  if (!CONFIG.REPORT_LOGO_URL) return null;
+  const cache = CacheService.getScriptCache();
+  const key = "report_logo_" + Utilities.base64EncodeWebSafe(CONFIG.REPORT_LOGO_URL).slice(-24);
+  try {
+    const cached = cache.get(key);
+    if (cached) {
+      const cut = cached.indexOf("|");
+      return Utilities.newBlob(Utilities.base64Decode(cached.slice(cut + 1)), cached.slice(0, cut), "logo");
+    }
+    const resp = UrlFetchApp.fetch(CONFIG.REPORT_LOGO_URL, { muteHttpExceptions: true });
+    if (resp.getResponseCode() !== 200) return null;
+    const blob = resp.getBlob().setName("logo");
+    const value = blob.getContentType() + "|" + Utilities.base64Encode(blob.getBytes());
+    if (value.length < 95000) cache.put(key, value, 21600);
+    return blob;
+  } catch (err) {
+    Logger.log("Logo fetch failed: " + err);
+    return null;
+  }
+}
 
 function generateSubmissionId_(date) {
   const stamp = Utilities.formatDate(date, CONFIG.TIMEZONE, "yyyyMMdd");
