@@ -2315,6 +2315,14 @@ textarea {
   display: none;
 }
 
+.btn-delete {
+  color: #b42318;
+}
+
+.btn-delete:hover {
+  background: #fdecea;
+}
+
 /* ===== Print Layout - mirrors Training_Report_Format.docx ===== */
 @media print {
   @page {

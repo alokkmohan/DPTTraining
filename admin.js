@@ -486,15 +486,15 @@
     }
     els.masterList.innerHTML = masterReports
       .map((m, i) => {
-        const extra = m.newSinceLast !== "" && m.newSinceLast != null ? ` (+${escapeHtml(m.newSinceLast)} नई)` : "";
         return `<div class="master-item${i === 0 ? " latest" : ""}">
           <div class="master-meta">
             <div><strong>${escapeHtml(m.createdAt || "-")}</strong>${i === 0 ? ` <span class="master-tag">नवीनतम</span>` : ""}</div>
-            <span class="master-sub">${escapeHtml(m.kind || "")} · ${escapeHtml(m.used || 0)} रिपोर्ट${extra} · ${escapeHtml(m.scope || "")}</span>
+            <span class="master-sub">${escapeHtml(m.used || 0)} रिपोर्ट · ${escapeHtml(m.scope || "")}</span>
           </div>
           <div class="master-actions">
             ${m.report ? `<button type="button" class="btn btn-primary btn-sm" data-master="${i}">देखें</button>` : ""}
             ${fileButtons(m)}
+            <button type="button" class="btn btn-ghost btn-sm btn-delete" data-master-del="${i}">हटाएँ</button>
           </div>
         </div>`;
       })
@@ -522,7 +522,7 @@
     const st = m.stats || {};
     lastFocus = document.activeElement;
     els.detailName.textContent = "Master Report";
-    els.detailSub.textContent = [m.createdAt, m.kind, (m.used || 0) + " रिपोर्ट", m.scope].filter(Boolean).join(" · ");
+    els.detailSub.textContent = [m.createdAt, (m.used || 0) + " रिपोर्ट", m.scope].filter(Boolean).join(" · ");
 
     const districts = Array.isArray(st.districts) ? st.districts : [];
     const info = [
@@ -611,6 +611,25 @@
     }
   }
 
+  async function deleteMaster(m) {
+    const s = getSession();
+    if (!s) return logout("कृपया पुनः लॉगिन करें।");
+    if (!window.confirm(`${m.createdAt} की Master Report हटाएँ? इसकी PDF और Word फ़ाइल Drive के trash में चली जाएँगी।`)) return;
+    showError("");
+    setLoading(true, "Master Report हटाई जा रही है...", "कृपया प्रतीक्षा करें।");
+    try {
+      const res = await post({ action: "deleteMasterReport", token: s.token, createdAt: m.createdAt, pdfUrl: m.pdfUrl || "" });
+      if (res.status === "auth_error") return logout(res.message);
+      if (res.status !== "success") throw new Error(res.message || "Master Report नहीं हटाई जा सकी।");
+      masterReports = masterReports.filter((x) => x !== m);
+      renderMasterPanel();
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   /* ---------- CSV ---------- */
 
   function csvCell(v) {
@@ -669,6 +688,8 @@
     $("btnCloseModal").addEventListener("click", closeModal);
     els.btnMasterNew.addEventListener("click", createMaster);
     els.masterList.addEventListener("click", (e) => {
+      const del = e.target.closest("[data-master-del]");
+      if (del) return deleteMaster(masterReports[+del.getAttribute("data-master-del")]);
       const b = e.target.closest("[data-master]");
       if (b) openMaster(masterReports[+b.getAttribute("data-master")]);
     });

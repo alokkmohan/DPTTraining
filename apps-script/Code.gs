@@ -10,6 +10,7 @@
  *   adminList        - all submissions and master reports for the admin dashboard (token required).
  *   masterReport     - AI master report (Gemini) from the reports the admin filtered (token required).
  *                      Made only when the admin clicks "Generate Master Report".
+ *   deleteMasterReport - removes one master report from the list; its PDF and Word go to Drive trash.
  *
  * Secrets live in Project Settings -> Script Properties (never in code):
  *   ADMIN_USERNAME, ADMIN_PASSWORD   admin dashboard login
@@ -294,6 +295,7 @@ function doPost(e) {
     if (action === "adminLogin") return jsonResponse_(handleAdminLogin_(data));
     if (action === "adminList") return jsonResponse_(handleAdminList_(data));
     if (action === "masterReport") return jsonResponse_(handleMasterReport_(data));
+    if (action === "deleteMasterReport") return jsonResponse_(handleDeleteMasterReport_(data));
     return jsonResponse_(handleSubmit_(data));
   } catch (err) {
     Logger.log("doPost Error: " + err + "\n" + (err.stack || ""));
@@ -1208,12 +1210,11 @@ function handleMasterReport_(data) {
   }
 
   const isAll = selected.length === all.length;
-  const lastTotal = Number(PropertiesService.getScriptProperties().getProperty("MASTER_LAST_TOTAL") || 0);
   try {
     const res = buildMasterReport_(selected, {
-      kind: "मैनुअल (Admin)",
+      kind: "Admin",
       scope: isAll ? "सभी रिपोर्ट" : String(data.scope || "फ़िल्टर की गई रिपोर्ट").slice(0, 300),
-      newSinceLast: isAll ? Math.max(0, all.length - lastTotal) : "",
+      newSinceLast: "",
       isAll: isAll
     });
     res.status = "success";
@@ -1222,6 +1223,46 @@ function handleMasterReport_(data) {
     Logger.log("Master report failed: " + err + "\n" + (err.stack || ""));
     return { status: "error", message: err.message || String(err) };
   }
+}
+
+/** Admin dashboard: remove one master report. Files are found from the sheet row, not from the request. */
+function handleDeleteMasterReport_(data) {
+  const session = verifyToken_(String(data.token || ""));
+  if (!session) {
+    return { status: "auth_error", message: "सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।" };
+  }
+  const createdAt = String(data.createdAt || "").trim();
+  const pdfUrl = String(data.pdfUrl || "").trim();
+  if (!createdAt) return { status: "error", message: "कौन सी Master Report हटानी है, यह नहीं मिला।" };
+
+  const sheet = getSpreadsheet_().getSheetByName(CONFIG.MASTER_SHEET_NAME);
+  if (!sheet || sheet.getLastRow() < 2) return { status: "error", message: "यह Master Report सूची में नहीं मिली। पेज रिफ्रेश करें।" };
+
+  let urls = null;
+  withLock_(20000, function () {
+    const last = sheet.getLastRow();
+    const rows = sheet.getRange(2, 1, last - 1, MASTER_SHEET_HEADERS.length).getDisplayValues();
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (rows[i][0] === createdAt && (!pdfUrl || rows[i][6] === pdfUrl)) {
+        urls = [rows[i][6], rows[i][7]];
+        if (sheet.getMaxRows() <= last) sheet.insertRowAfter(last); // a sheet must keep one non-frozen row
+        sheet.deleteRow(i + 2);
+        break;
+      }
+    }
+  });
+  if (!urls) return { status: "error", message: "यह Master Report सूची में नहीं मिली। पेज रिफ्रेश करें।" };
+
+  urls.forEach(function (u) {
+    const m = String(u || "").match(/\/d\/([A-Za-z0-9_-]{10,})/);
+    if (!m) return;
+    try {
+      DriveApp.getFileById(m[1]).setTrashed(true);
+    } catch (err) {
+      Logger.log("Could not trash master report file " + m[1] + ": " + err);
+    }
+  });
+  return { status: "success" };
 }
 
 function buildMasterReport_(records, meta) {
