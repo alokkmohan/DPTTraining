@@ -62,6 +62,18 @@
     return /^https:\/\/[^\s"'<>]+$/i.test(s) ? s : "";
   }
 
+  // Drive's view link opens a .docx in Google Docs; this one downloads the file.
+  function downloadUrl(u) {
+    const s = safeUrl(u);
+    const m = s.match(/^https:\/\/drive\.google\.com\/(?:file\/d\/([\w-]+)|open\?id=([\w-]+))/);
+    return m ? "https://drive.google.com/uc?export=download&id=" + (m[1] || m[2]) : s;
+  }
+
+  function wordLink(u, label, extraAttrs) {
+    const href = downloadUrl(u);
+    return href ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(href)}" download rel="noopener"${extraAttrs || ""}>${label}</a>` : "";
+  }
+
   function showError(msg) {
     if (!msg) {
       els.error.classList.add("hidden");
@@ -340,7 +352,7 @@
     els.resultBody.innerHTML = filtered
       .map((r, i) => {
         const pdf = safeUrl(r.pdfUrl);
-        const docx = safeUrl(r.docxUrl);
+        const docx = wordLink(r.docxUrl, "Word", ' data-stop="1"');
         return `<tr data-idx="${i}" tabindex="0">
           <td data-label="#">${i + 1}</td>
           <td class="name-cell"><strong>${escapeHtml(r.participantName || "-")}</strong><span class="muted">${escapeHtml(r.designation || "")}</span></td>
@@ -348,7 +360,7 @@
           <td data-label="संवर्ग">${escapeHtml(wingLabel(r.wing))}</td>
           <td data-label="सबमिट">${escapeHtml(r.timestamp || "-")}</td>
           <td data-label="रिपोर्ट"><div class="file-cell">${pdf ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(pdf)}" target="_blank" rel="noopener" data-stop="1">PDF</a>` : ""}${
-            docx ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(docx)}" target="_blank" rel="noopener" data-stop="1">Word</a>` : ""
+            docx
           }${pdf || docx ? "" : "-"}</div></td>
         </tr>`;
       })
@@ -421,7 +433,7 @@
     els.detailBody.innerHTML = `
       <div class="detail-links">
         ${link(r.pdfUrl, "📄 PDF रिपोर्ट")}
-        ${link(r.docxUrl, "📝 Word फ़ाइल")}
+        ${wordLink(r.docxUrl, "📝 Word फ़ाइल")}
         ${link(r.folderUrl, "📁 Drive फ़ोल्डर")}
       </div>
       <div class="detail-grid">${info.map((p) => `<div><small>${escapeHtml(p[0])}</small>${escapeHtml(p[1] || "-")}</div>`).join("")}</div>
@@ -476,10 +488,9 @@
 
   function fileButtons(m) {
     const pdf = safeUrl(m.pdfUrl);
-    const docx = safeUrl(m.docxUrl);
     return (
       (pdf ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(pdf)}" target="_blank" rel="noopener">📄 PDF</a>` : "") +
-      (docx ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(docx)}" target="_blank" rel="noopener">📝 Word</a>` : "")
+      wordLink(m.docxUrl, "📝 Word")
     );
   }
 
