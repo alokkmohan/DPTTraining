@@ -26,6 +26,19 @@ window.TRAINING_REPORT_CONFIG = {
   IMAGE_MAX_DIMENSION: 1600,
   IMAGE_JPEG_QUALITY: 0.82,
 
+  // Prefilled training details (change here for future trainings; leave "" to keep blank)
+  DEFAULT_TRAINING: {
+    trainingName: "Officers Orientation Programme",
+    organizingInstitute: "IIM Shillong",
+    trainingLocation: "IIM Shillong, Umsawali Campus",
+    startDate: "2026-12-15",
+    endDate: "2026-12-20",
+    trainingType: "आवासीय (Residential)"
+  },
+
+  // Set true to make prefilled training fields read-only so participants cannot accidentally alter them
+  LOCK_PREFILLED: true,
+
   // LocalStorage draft key
-  DRAFT_STORAGE_KEY: "training_report_draft_v1"
+  DRAFT_STORAGE_KEY: "training_report_draft_v2"
 };

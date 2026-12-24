@@ -2,7 +2,9 @@
   "use strict";
 
   const CFG = window.TRAINING_REPORT_CONFIG || {};
-  const DRAFT_KEY = CFG.DRAFT_STORAGE_KEY || "training_report_draft_v1";
+  const DRAFT_KEY = CFG.DRAFT_STORAGE_KEY || "training_report_draft_v2";
+  const DEFAULT_TRAINING = CFG.DEFAULT_TRAINING || {};
+  const LOCK_PREFILLED = Boolean(CFG.LOCK_PREFILLED);
   const MAX_FILE_BYTES = (CFG.MAX_FILE_SIZE_MB || 5) * 1024 * 1024;
   const MAX_TOTAL_BYTES = (CFG.MAX_TOTAL_UPLOAD_MB || 15) * 1024 * 1024;
   const MAX_PHOTOS = CFG.MAX_PHOTOS || 10;
@@ -487,6 +489,46 @@
     }
   }
 
+  // Apply prefilled training defaults from config.js
+  function applyPrefilledDefaults(forceOverwrite = false) {
+    const textMap = [
+      ["trainingName", DEFAULT_TRAINING.trainingName],
+      ["organizingInstitute", DEFAULT_TRAINING.organizingInstitute],
+      ["trainingLocation", DEFAULT_TRAINING.trainingLocation],
+      ["startDate", DEFAULT_TRAINING.startDate],
+      ["endDate", DEFAULT_TRAINING.endDate]
+    ];
+
+    textMap.forEach(([id, val]) => {
+      if (!val) return;
+      const el = $(id);
+      if (forceOverwrite || LOCK_PREFILLED || !el.value) {
+        el.value = val;
+      }
+      if (LOCK_PREFILLED) {
+        el.readOnly = true;
+        el.classList.add("prefilled-locked");
+      }
+    });
+
+    if (DEFAULT_TRAINING.trainingType) {
+      const target = document.querySelector(
+        `input[name="trainingType"][value="${CSS.escape(DEFAULT_TRAINING.trainingType)}"]`
+      );
+      if (target) {
+        if (forceOverwrite || LOCK_PREFILLED || !document.querySelector('input[name="trainingType"]:checked')) {
+          target.checked = true;
+        }
+      }
+      if (LOCK_PREFILLED) {
+        document.querySelectorAll('input[name="trainingType"]').forEach((r) => {
+          r.disabled = r.value !== DEFAULT_TRAINING.trainingType;
+          if (r.parentElement) r.parentElement.classList.add("prefilled-radio");
+        });
+      }
+    }
+  }
+
   function loadDraft() {
     let draft = null;
     try {
@@ -526,9 +568,11 @@
 
       // Rebuild dynamic lists
       populateDefaultLists(draft);
+      applyPrefilledDefaults(false);
     } else {
       $("submissionDate").value = getTodayISO();
       populateDefaultLists(null);
+      applyPrefilledDefaults(true);
     }
   }
 
@@ -563,6 +607,7 @@
     $("trainingReportForm").reset();
     $("submissionDate").value = getTodayISO();
     populateDefaultLists(null);
+    applyPrefilledDefaults(true);
     filesState.photos = [];
     filesState.certificate = [];
     filesState.documents = [];

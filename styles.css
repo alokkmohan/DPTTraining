@@ -321,6 +321,19 @@ select.invalid {
   background: #fffafa;
 }
 
+input.prefilled-locked {
+  background: #f1f5f9;
+  color: #1f2d3d;
+  border-color: #cbd5e1;
+  font-weight: 600;
+  cursor: default;
+}
+
+.prefilled-radio:has(input:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+
 textarea {
   min-height: 108px;
   resize: vertical;
