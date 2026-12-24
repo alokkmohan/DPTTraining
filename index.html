@@ -10,7 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <header class="site-header">
@@ -57,57 +57,84 @@
           <div class="section-badge">0</div>
           <div>
             <h2 id="sec-general">प्रशिक्षण संबंधी सामान्य विवरण (General Information)</h2>
-            <p>कृपया प्रशिक्षण कार्यक्रम एवं प्रतिभागी से संबंधित आवश्यक जानकारी सही-सही भरें।</p>
+            <p>नीचे कार्यक्रम का विवरण पहले से भरा है। कृपया अपना नाम, पदनाम एवं विभाग/कार्यालय भरें।</p>
           </div>
         </div>
 
-        <div class="grid-2">
-          <div class="field grid-full">
-            <label for="trainingName">
-              <span class="field-num">1.</span> प्रशिक्षण का नाम (Name of Training)<span class="req">*</span>
-            </label>
-            <input type="text" id="trainingName" name="trainingName" required placeholder="प्रशिक्षण कार्यक्रम का पूरा नाम लिखें" />
-          </div>
+        <!-- Pre-filled Training Details Boxed Block -->
+        <div class="prefilled-block" id="prefilledBlock">
+          <div class="prefilled-block-title">कार्यक्रम का विवरण (Programme Details)</div>
+          <div class="grid-2">
+            <div class="field grid-full">
+              <label for="trainingName">
+                <span class="field-num">1.</span> प्रशिक्षण का नाम (Name of Training)
+              </label>
+              <input type="text" id="trainingName" name="trainingName" class="prefilled-locked" value="Officers Orientation Programme" readonly required />
+            </div>
 
-          <div class="field">
-            <label for="organizingInstitute">
-              <span class="field-num">2.</span> प्रशिक्षण आयोजित करने वाला संस्थान (Organizing Institute)<span class="req">*</span>
-            </label>
-            <input type="text" id="organizingInstitute" name="organizingInstitute" list="instituteSuggestions" required placeholder="उदा. SCERT / SIEMAT / NCERT / NIEPA / DIET" />
-            <datalist id="instituteSuggestions">
-              <option value="IIM Shillong"></option>
-              <option value="SCERT (राज्य शैक्षिक अनुसंधान एवं प्रशिक्षण परिषद)"></option>
-              <option value="SIEMAT (राज्य शैक्षिक प्रबंधन एवं प्रशिक्षण संस्थान)"></option>
-              <option value="NCERT (राष्ट्रीय शैक्षिक अनुसंधान एवं प्रशिक्षण परिषद)"></option>
-              <option value="NIEPA (राष्ट्रीय शैक्षिक योजना एवं प्रशासन संस्थान)"></option>
-              <option value="DIET (जिला शिक्षा एवं प्रशिक्षण संस्थान)"></option>
-            </datalist>
-          </div>
+            <div class="field">
+              <label for="organizingInstitute">
+                <span class="field-num">2.</span> प्रशिक्षण आयोजित करने वाला संस्थान (Organizing Institute)
+              </label>
+              <input type="text" id="organizingInstitute" name="organizingInstitute" list="instituteSuggestions" class="prefilled-locked" value="IIM Shillong" readonly required />
+              <datalist id="instituteSuggestions">
+                <option value="IIM Shillong"></option>
+                <option value="SCERT (राज्य शैक्षिक अनुसंधान एवं प्रशिक्षण परिषद)"></option>
+                <option value="SIEMAT (राज्य शैक्षिक प्रबंधन एवं प्रशिक्षण संस्थान)"></option>
+                <option value="NCERT (राष्ट्रीय शैक्षिक अनुसंधान एवं प्रशिक्षण परिषद)"></option>
+                <option value="NIEPA (राष्ट्रीय शैक्षिक योजना एवं प्रशासन संस्थान)"></option>
+                <option value="DIET (जिला शिक्षा एवं प्रशिक्षण संस्थान)"></option>
+              </datalist>
+            </div>
 
-          <div class="field">
-            <label for="trainingLocation">
-              <span class="field-num">3.</span> प्रशिक्षण का स्थान (Venue / Location)<span class="req">*</span>
-            </label>
-            <input type="text" id="trainingLocation" name="trainingLocation" required placeholder="शहर / स्थल का नाम" />
-          </div>
+            <div class="field">
+              <label for="trainingLocation">
+                <span class="field-num">3.</span> प्रशिक्षण का स्थान (Venue / Location)
+              </label>
+              <input type="text" id="trainingLocation" name="trainingLocation" class="prefilled-locked" value="IIM Shillong, Umsawali Campus" readonly required />
+            </div>
 
-          <div class="field grid-full">
-            <span class="field-label">
-              <span class="field-num">4.</span> प्रशिक्षण की अवधि (Duration of Training)<span class="req">*</span>
-            </span>
-            <div class="date-range">
-              <div>
-                <input type="date" id="startDate" name="startDate" required aria-label="प्रारंभ तिथि" />
-                <div class="field-hint">प्रारंभ तिथि (From)</div>
+            <div class="field grid-full">
+              <span class="field-label">
+                <span class="field-num">4.</span> प्रशिक्षण की अवधि (Duration of Training)
+              </span>
+              <div class="date-range">
+                <div>
+                  <input type="date" id="startDate" name="startDate" class="prefilled-locked" value="2026-12-15" readonly required aria-label="प्रारंभ तिथि" />
+                  <div class="field-hint">प्रारंभ तिथि (15/12/2026)</div>
+                </div>
+                <span class="date-sep">से</span>
+                <div>
+                  <input type="date" id="endDate" name="endDate" class="prefilled-locked" value="2026-12-20" readonly required aria-label="समाप्ति तिथि" />
+                  <div class="field-hint">समाप्ति तिथि (20/12/2026 तक)</div>
+                </div>
               </div>
-              <span class="date-sep">से</span>
-              <div>
-                <input type="date" id="endDate" name="endDate" required aria-label="समाप्ति तिथि" />
-                <div class="field-hint">समाप्ति तिथि (To / तक)</div>
+            </div>
+
+            <div class="field grid-full">
+              <span class="field-label">
+                <span class="field-num">8.</span> प्रशिक्षण का प्रकार (Type of Training)
+              </span>
+              <div class="radio-group" role="radiogroup" aria-label="प्रशिक्षण का प्रकार">
+                <label class="radio-pill prefilled-radio">
+                  <input type="radio" name="trainingType" value="आवासीय (Residential)" checked required />
+                  <span>आवासीय (Residential)</span>
+                </label>
+                <label class="radio-pill prefilled-radio">
+                  <input type="radio" name="trainingType" value="गैर-आवासीय (Non-Residential)" disabled />
+                  <span>गैर-आवासीय (Non-Residential)</span>
+                </label>
+                <label class="radio-pill prefilled-radio">
+                  <input type="radio" name="trainingType" value="ऑनलाइन (Online)" disabled />
+                  <span>ऑनलाइन (Online)</span>
+                </label>
               </div>
             </div>
           </div>
+        </div>
 
+        <div class="participant-block-title">प्रतिभागी का विवरण (Participant Details)</div>
+        <div class="grid-2">
           <div class="field">
             <label for="participantName">
               <span class="field-num">5.</span> प्रतिभागी का नाम (Participant Name)<span class="req">*</span>
@@ -152,26 +179,6 @@
               </label>
             </div>
             <input type="text" id="department" name="department" required placeholder="कार्यालय / जनपद / विद्यालय का नाम (उदा. DIET, BSA कार्यालय, DIOS कार्यालय, BEO कार्यालय)" />
-          </div>
-
-          <div class="field grid-full">
-            <span class="field-label">
-              <span class="field-num">8.</span> प्रशिक्षण का प्रकार (Type of Training)<span class="req">*</span>
-            </span>
-            <div class="radio-group" role="radiogroup" aria-label="प्रशिक्षण का प्रकार">
-              <label class="radio-pill">
-                <input type="radio" name="trainingType" value="आवासीय (Residential)" required />
-                <span>आवासीय (Residential)</span>
-              </label>
-              <label class="radio-pill">
-                <input type="radio" name="trainingType" value="गैर-आवासीय (Non-Residential)" />
-                <span>गैर-आवासीय (Non-Residential)</span>
-              </label>
-              <label class="radio-pill">
-                <input type="radio" name="trainingType" value="ऑनलाइन (Online)" />
-                <span>ऑनलाइन (Online)</span>
-              </label>
-            </div>
           </div>
         </div>
       </section>
@@ -437,7 +444,7 @@
   <!-- Printable Official Format -->
   <div class="print-view" id="printView"></div>
 
-  <script src="config.js"></script>
-  <script src="app.js"></script>
+  <script src="config.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

@@ -346,15 +346,41 @@ select.invalid {
 }
 
 input.prefilled-locked {
-  background: #f1f5f9;
-  color: #1f2d3d;
-  border-color: #cbd5e1;
+  background: #ffffff;
+  color: #14365d;
+  border: 1.5px solid #c2d4e8;
   font-weight: 600;
   cursor: default;
 }
 
+.prefilled-block {
+  background: #f0f5fb;
+  border: 1.5px solid #c6d7eb;
+  border-radius: var(--radius-sm);
+  padding: 16px 18px;
+  margin-bottom: 18px;
+}
+
+.prefilled-block-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--primary);
+  text-transform: none;
+  letter-spacing: 0.01em;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #d5e2f0;
+}
+
+.participant-block-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text);
+  margin: 4px 0 12px;
+}
+
 .prefilled-radio:has(input:disabled) {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: default;
 }
 
