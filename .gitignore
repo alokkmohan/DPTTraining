@@ -2,3 +2,5 @@
 Thumbs.db
 *.tmp
 ~$*.docx
+.clasp.json
+apps-script/.clasp.json
