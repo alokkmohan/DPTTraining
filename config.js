@@ -9,7 +9,7 @@ window.TRAINING_REPORT_CONFIG = {
   APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbwkgpGBqtjzKUwsA0qWH4Fp4wKIZPZMtBuUSxUkvyKe78InIrs6b7NkKpGAMlK56V59/exec",
 
   // Organization / Department branding (optional customization)
-  DEPARTMENT_LABEL: "बेसिक एवं माध्यमिक शिक्षा प्रशिक्षण प्रतिवेदन प्रणाली",
+  DEPARTMENT_LABEL: "",
   REPORT_TITLE_HI: "प्रशिक्षण रिपोर्ट",
   REPORT_TITLE_EN: "TRAINING REPORT",
   REPORT_SUBTITLE:

@@ -88,7 +88,15 @@
 
   // Apply branding from config.js
   function initBranding() {
-    if (CFG.DEPARTMENT_LABEL) $("deptBadge").textContent = CFG.DEPARTMENT_LABEL;
+    const deptBadge = $("deptBadge");
+    if (deptBadge) {
+      if (CFG.DEPARTMENT_LABEL) {
+        deptBadge.textContent = CFG.DEPARTMENT_LABEL;
+        deptBadge.classList.remove("hidden");
+      } else {
+        deptBadge.classList.add("hidden");
+      }
+    }
     if (CFG.REPORT_TITLE_HI) $("titleHi").textContent = CFG.REPORT_TITLE_HI;
     if (CFG.REPORT_TITLE_EN) $("titleEn").textContent = CFG.REPORT_TITLE_EN;
     if (CFG.REPORT_SUBTITLE) $("reportSubtitle").textContent = CFG.REPORT_SUBTITLE;
