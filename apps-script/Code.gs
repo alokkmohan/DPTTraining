@@ -2243,8 +2243,14 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
   addAttachmentLine_(body, "2. प्रशिक्षण प्रमाण-पत्र (Training Certificate):", attachments.certificate, FONT_FAMILY);
   addAttachmentLine_(body, "3. प्रस्तुति, अध्ययन सामग्री अथवा अन्य महत्वपूर्ण दस्तावेज:", attachments.documents, FONT_FAMILY);
 
-  const signSpacer = body.appendParagraph("");
-  signSpacer.setSpacingBefore(14);
+  const DECL_LABEL = "घोषणा:";
+  const declNote = body.appendParagraph(
+    DECL_LABEL + " मैं प्रमाणित करता/करती हूँ कि उपरोक्त प्रशिक्षण रिपोर्ट में दी गई सभी जानकारी मेरी जानकारी एवं विश्वास के अनुसार सत्य एवं पूर्ण है।"
+  );
+  declNote.setSpacingBefore(16);
+  declNote.setSpacingAfter(8);
+  styleText_(declNote.editAsText(), FONT_FAMILY, 9, { color: "#333333" });
+  declNote.editAsText().setBold(0, DECL_LABEL.length - 1, true);
 
   const signTable = body.appendTable([
     [
@@ -2264,12 +2270,6 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
     }
   }
   styleText_(sigCell.editAsText(), FONT_FAMILY, 9.5, { bold: true });
-
-  const declNote = body.appendParagraph(
-    "घोषणा: मैं प्रमाणित करता/करती हूँ कि उपरोक्त प्रशिक्षण रिपोर्ट में दी गई सभी जानकारी मेरी जानकारी एवं विश्वास के अनुसार सत्य एवं पूर्ण है।"
-  );
-  declNote.setSpacingBefore(6);
-  styleText_(declNote.editAsText(), FONT_FAMILY, 8.2, { italic: true, color: "#555555" });
 
   const footer = doc.addFooter();
   const fp = footer.appendParagraph("प्रशिक्षण प्रतिवेदन | Training Report");
