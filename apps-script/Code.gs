@@ -525,7 +525,12 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
   signTable.setColumnWidth(1, 257);
   signTable.getCell(0, 0).editAsText().setFontFamily(FONT_FAMILY).setFontSize(9.5).setBold(true);
   const sigCell = signTable.getCell(0, 1);
-  sigCell.getChild(0).asParagraph().setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
+  for (let k = 0; k < sigCell.getNumChildren(); k++) {
+    const child = sigCell.getChild(k);
+    if (child.getType() === DocumentApp.ElementType.PARAGRAPH) {
+      child.asParagraph().setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
+    }
+  }
   sigCell.editAsText().setFontFamily(FONT_FAMILY).setFontSize(9.5).setBold(true);
 
   const declNote = body.appendParagraph(
@@ -589,7 +594,6 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
 function addHeading_(body, text, fontFamily) {
   const p = body.appendParagraph(text);
   p.setSpacingBefore(12).setSpacingAfter(2);
-  p.setKeepWithNext(true);
   p.editAsText().setFontFamily(fontFamily).setFontSize(11).setBold(true).setForegroundColor("#14365d");
   return p;
 }
@@ -597,7 +601,6 @@ function addHeading_(body, text, fontFamily) {
 function addDesc_(body, text, fontFamily) {
   const p = body.appendParagraph(text);
   p.setSpacingAfter(4);
-  p.setKeepWithNext(true);
   p.editAsText().setFontFamily(fontFamily).setFontSize(8.8).setForegroundColor("#444444");
   return p;
 }
