@@ -222,8 +222,18 @@
                 <input type="radio" name="departmentWing" value="माध्यमिक शिक्षा (Secondary)" />
                 <span>माध्यमिक शिक्षा (Secondary)</span>
               </label>
+              <label class="radio-pill">
+                <input type="radio" name="departmentWing" value="अन्य (Other)" />
+                <span>अन्य (Other)</span>
+              </label>
             </div>
             <div class="field-error" data-error-for="departmentWing"></div>
+          </div>
+
+          <div class="field grid-full hidden" id="departmentWingOtherWrap">
+            <label for="departmentWingOther">अन्य विभाग लिखें (Specify Department)<span class="req">*</span></label>
+            <input type="text" id="departmentWingOther" placeholder="जैसे: SCERT, DIET, राज्य परियोजना कार्यालय" />
+            <div class="field-error" data-error-for="departmentWingOther"></div>
           </div>
 
           <div class="field grid-full">
@@ -619,6 +629,6 @@
   <div class="print-view" id="printView"></div>
 
   <script src="config.js?v=14"></script>
-  <script src="app.js?v=14"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>

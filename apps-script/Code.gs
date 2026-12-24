@@ -1395,6 +1395,7 @@ function masterStats_(records) {
     total: records.length,
     basic: basic,
     secondary: secondary,
+    other: records.length - basic - secondary,
     districts: tally("district"),
     designations: tally("designation"),
     trainings: tally("trainingName"),
@@ -1824,7 +1825,9 @@ function generateMasterReportDoc_(report, stats, info) {
 function masterScopeRows_(stats, info) {
   const rows = [
     ["शामिल रिपोर्ट", String(stats.total) + (info.available > stats.total ? " (कुल " + info.available + " में से नवीनतम)" : "")],
-    ["बेसिक / माध्यमिक", stats.basic + " / " + stats.secondary],
+    stats.other
+      ? ["बेसिक / माध्यमिक / अन्य", stats.basic + " / " + stats.secondary + " / " + stats.other]
+      : ["बेसिक / माध्यमिक", stats.basic + " / " + stats.secondary],
     ["जनपद (कवर)", stats.districts.filter(function (d) { return d.name !== "-"; }).length + " / 75"],
     ["प्रशिक्षण", stats.trainings.map(function (t) { return t.name + " (" + t.count + ")"; }).join(", ") || "-"],
     ["सबमिट अवधि", (stats.firstSubmitted || "-") + " से " + (stats.lastSubmitted || "-")],

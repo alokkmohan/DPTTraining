@@ -32,6 +32,7 @@
   const YES = "हाँ";
   const NO = "नहीं";
   const OTHER_DESIGNATION = "अन्य (Other)";
+  const OTHER_WING = "अन्य (Other)";
 
   // Step index -> section key (for jumping from preview / AI issues)
   const SECTION_STEP = {
@@ -431,6 +432,23 @@
     $("designationOtherWrap").classList.toggle("hidden", $("designation").value !== OTHER_DESIGNATION);
   }
 
+  function getWingChoice() {
+    const el = document.querySelector('input[name="departmentWing"]:checked');
+    return el ? el.value : "";
+  }
+
+  // "अन्य (Other)" becomes "अन्य (SCERT)" with the typed department
+  function getResolvedWing() {
+    const choice = getWingChoice();
+    if (choice !== OTHER_WING) return choice;
+    const text = ($("departmentWingOther").value || "").trim().replace(/\s+/g, " ");
+    return text ? "अन्य (" + text + ")" : "";
+  }
+
+  function syncWingOther() {
+    $("departmentWingOtherWrap").classList.toggle("hidden", getWingChoice() !== OTHER_WING);
+  }
+
   function normalizeMobile(v) {
     let d = String(v || "").replace(/\D/g, "");
     if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
@@ -449,7 +467,6 @@
   }
 
   function collectFormData(includeFiles = true) {
-    const wingEl = document.querySelector('input[name="departmentWing"]:checked');
     const payload = {
       trainingName: $("trainingName").value.trim(),
       organizingInstitute: $("organizingInstitute").value.trim(),
@@ -463,7 +480,8 @@
       participantMobile: normalizeMobile($("participantMobile").value),
       designation: getResolvedDesignation(),
       designationChoice: $("designation").value,
-      departmentWing: wingEl ? wingEl.value : "",
+      departmentWing: getResolvedWing(),
+      departmentWingChoice: getWingChoice(),
       department: $("department").value.trim(),
       objectives: $("objectives").value.trim(),
       keySkills: getListValues("keySkillsList"),
@@ -667,8 +685,13 @@
       }
     }
 
-    if (!document.querySelector('input[name="departmentWing"]:checked')) {
-      errs.push({ key: "departmentWing", el: document.querySelector('input[name="departmentWing"]'), msg: "बेसिक या माध्यमिक चुनें।", noMark: true });
+    if (!getWingChoice()) {
+      errs.push({ key: "departmentWing", el: document.querySelector('input[name="departmentWing"]'), msg: "शिक्षा संवर्ग चुनें।", noMark: true });
+    } else if (getWingChoice() === OTHER_WING) {
+      const o = $("departmentWingOther");
+      if (o.value.trim().replace(/[^A-Za-z\u0900-\u097F]/g, "").length < 2 || analyzeText(o.value).junk) {
+        errs.push({ key: "departmentWingOther", el: o, msg: "अपना विभाग लिखें।" });
+      }
     }
     const distEl = $("department");
     if (!distEl.value) errs.push({ key: "department", el: distEl, msg: "जनपद चुनें।" });
@@ -1188,6 +1211,7 @@
         designation: $("designation").value,
         designationOther: $("designationOther").value,
         departmentWing: wingEl ? wingEl.value : "",
+        departmentWingOther: $("departmentWingOther").value,
         department: $("department").value,
         objectives: $("objectives").value,
         keySkills: getRawListValues("keySkillsList"),
@@ -1232,6 +1256,7 @@
     $("designation").value = d.designation || "";
     $("designationOther").value = d.designationOther || "";
     setRadio("departmentWing", d.departmentWing || "");
+    $("departmentWingOther").value = d.departmentWingOther || "";
     $("department").value = d.department || "";
     $("objectives").value = d.objectives || "";
     $("beneficiaries").value = d.beneficiaries || "";
@@ -1245,6 +1270,7 @@
     $("declarationCheck").checked = Boolean(d.declarationAccepted);
     populateDefaultLists(d);
     syncDesignationOther();
+    syncWingOther();
     syncBeneficiaryOther();
     syncParticipation();
   }
@@ -1272,6 +1298,7 @@
     $("submissionDate").value = getTodayISO();
     populateDefaultLists(null);
     syncDesignationOther();
+    syncWingOther();
     syncBeneficiaryOther();
     filesState.photos = [];
     filesState.certificate = [];
@@ -1619,6 +1646,10 @@
       if (e.target && e.target.id === "designation") {
         syncDesignationOther();
         if (e.target.value === OTHER_DESIGNATION) $("designationOther").focus();
+      }
+      if (e.target && e.target.name === "departmentWing") {
+        syncWingOther();
+        if (e.target.value === OTHER_WING) $("departmentWingOther").focus();
       }
       onFormChanged();
     });

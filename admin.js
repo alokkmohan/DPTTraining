@@ -138,12 +138,16 @@
     const s = String(w || "");
     if (s.indexOf("माध्यमिक") !== -1 || /secondary/i.test(s)) return "Secondary";
     if (s.indexOf("बेसिक") !== -1 || /basic/i.test(s)) return "Basic";
+    if (s.indexOf("अन्य") !== -1 || /other/i.test(s)) return "Other";
     return "";
   }
 
   function wingLabel(w) {
     const k = wingKey(w);
-    return k === "Basic" ? "बेसिक" : k === "Secondary" ? "माध्यमिक" : w || "-";
+    if (k === "Basic") return "बेसिक";
+    if (k === "Secondary") return "माध्यमिक";
+    if (k === "Other") return String(w || "अन्य").replace(/^अन्य\s*\((.*)\)$/, "अन्य: $1");
+    return w || "-";
   }
 
   // "name: url" lines -> [{name, url}]
@@ -463,7 +467,7 @@
     const parts = [];
     const q = els.fSearch.value.trim();
     if (q) parts.push("खोज: " + q);
-    if (els.fWing.value) parts.push("संवर्ग: " + (els.fWing.value === "Basic" ? "बेसिक" : "माध्यमिक"));
+    if (els.fWing.value) parts.push("संवर्ग: " + ({ Basic: "बेसिक", Secondary: "माध्यमिक", Other: "अन्य" }[els.fWing.value] || els.fWing.value));
     if (els.fDistrict.value) parts.push("जनपद: " + els.fDistrict.value);
     if (els.fDesignation.value) parts.push("पदनाम: " + els.fDesignation.value);
     if (els.fFrom.value || els.fTo.value) parts.push("सबमिट तिथि: " + (els.fFrom.value || "शुरू") + " से " + (els.fTo.value || "आज"));
@@ -527,7 +531,7 @@
     const districts = Array.isArray(st.districts) ? st.districts : [];
     const info = [
       ["शामिल रिपोर्ट", st.total != null ? st.total : m.used],
-      ["बेसिक / माध्यमिक", st.basic != null ? st.basic + " / " + st.secondary : "-"],
+      ["बेसिक / माध्यमिक" + (st.other ? " / अन्य" : ""), st.basic != null ? st.basic + " / " + st.secondary + (st.other ? " / " + st.other : "") : "-"],
       ["जनपद (कवर)", districts.filter((d) => d.name !== "-").length + " / 75"],
       ["सबमिट अवधि", st.firstSubmitted ? st.firstSubmitted + " से " + st.lastSubmitted : "-"],
       ["दायरा", m.scope],
