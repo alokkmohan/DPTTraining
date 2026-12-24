@@ -9,9 +9,7 @@
  *   adminLogin       - username/password -> signed session token.
  *   adminList        - all submissions and master reports for the admin dashboard (token required).
  *   masterReport     - AI master report (Gemini) from the reports the admin filtered (token required).
- *
- * Daily trigger: dailyMasterReport (Triggers → Add Trigger → Time-driven → Day timer → 10am to 11am)
- *   builds a master report from all reports when new reports came in since the last one.
+ *                      Made only when the admin clicks "Generate Master Report".
  *
  * Secrets live in Project Settings -> Script Properties (never in code):
  *   ADMIN_USERNAME, ADMIN_PASSWORD   admin dashboard login
@@ -53,7 +51,7 @@ const CONFIG = {
   REPORT_LOGO_URL: "https://alokkmohan.github.io/DPTTraining/assets/samagra-shiksha-logo.jpg",
   REPORT_OFFICE_LINE: "समग्र शिक्षा, लखनऊ (उत्तर प्रदेश)",
 
-  // AI master report (Gemini, key GEMINI_API_KEY): admin button + daily trigger dailyMasterReport
+  // AI master report (Gemini, key GEMINI_API_KEY): made only from the admin button
   MASTER_REPORT_MAX_REPORTS: 400, // newest reports included
   MASTER_INPUT_MAX_CHARS: 400000, // report text sent to Gemini
   MASTER_REPORTS_PER_HOUR: 10, // admin button limit
@@ -231,7 +229,7 @@ function clearDemoData() {
     }
   }
 
-  // 4. The daily master report counts new reports from here
+  // 4. "New since the last master report" counts from here
   PropertiesService.getScriptProperties().setProperty("MASTER_LAST_TOTAL", String(readRecords_().length));
 
   Logger.log(
@@ -1183,28 +1181,6 @@ const MASTER_SHEET_HEADERS = [
   "Word",
   "Summary JSON"
 ];
-
-/**
- * Daily trigger. Add once: Apps Script → Triggers → Add Trigger →
- * function dailyMasterReport → Time-driven → Day timer → 10am to 11am.
- * Builds a master report from all reports when new ones came in since the last one.
- */
-function dailyMasterReport() {
-  const records = readRecords_();
-  const lastTotal = Number(PropertiesService.getScriptProperties().getProperty("MASTER_LAST_TOTAL") || 0);
-  const newCount = records.length - lastTotal;
-  if (!records.length || newCount <= 0) {
-    Logger.log("No new reports since the last master report (" + records.length + " in total). Skipped.");
-    return;
-  }
-  const res = buildMasterReport_(records, {
-    kind: "स्वचालित (दैनिक)",
-    scope: "सभी रिपोर्ट",
-    newSinceLast: newCount,
-    isAll: true
-  });
-  Logger.log("Master report ready (" + res.used + " reports): " + res.pdfUrl);
-}
 
 /** Admin dashboard: build a master report now from the reports the admin has filtered. */
 function handleMasterReport_(data) {
