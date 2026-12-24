@@ -938,19 +938,10 @@
     `;
 
     const links = [];
-    if (result.pdfUrl) {
+    const userPdfLink = result.pdfDownloadUrl || result.pdfUrl;
+    if (userPdfLink) {
       links.push(
-        `<a class="btn btn-primary" href="${escapeHtml(result.pdfUrl)}" target="_blank" rel="noopener">📄 आधिकारिक PDF रिपोर्ट खोलें</a>`
-      );
-    }
-    if (result.docxUrl) {
-      links.push(
-        `<a class="btn btn-outline" href="${escapeHtml(result.docxUrl)}" target="_blank" rel="noopener">📝 Word फ़ाइल (.docx) खोलें</a>`
-      );
-    }
-    if (result.folderUrl) {
-      links.push(
-        `<a class="btn btn-outline" href="${escapeHtml(result.folderUrl)}" target="_blank" rel="noopener">📁 Google Drive फ़ोल्डर देखें</a>`
+        `<a class="btn btn-primary" href="${escapeHtml(userPdfLink)}" target="_blank" rel="noopener">📄 PDF रिपोर्ट डाउनलोड करें</a>`
       );
     }
     $("resultLinks").innerHTML = links.join("");

@@ -147,23 +147,17 @@ function doPost(e) {
       documents: docResults
     });
 
-    // Optional link sharing for immediate confirmation download
+    // Share ONLY the PDF file with link so participants can download their report.
+    // Word (.docx) file and Drive folder remain private to the admin account.
     if (CONFIG.SHARE_PDF_WITH_LINK) {
       try {
         pdfResult.pdfFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
       } catch (shareErr) {
         Logger.log("PDF sharing skipped (domain policy may restrict public links): " + shareErr);
       }
-      if (pdfResult.docxFile) {
-        try {
-          pdfResult.docxFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-        } catch (docxShareErr) {
-          Logger.log("DOCX sharing skipped (domain policy may restrict public links): " + docxShareErr);
-        }
-      }
     }
 
-    // Append row to Google Sheet
+    // Append row to Google Sheet (admin has PDF, Word .docx & Drive folder links)
     const sheet = getOrCreateSheet_();
     const backupCopy = JSON.parse(JSON.stringify(data));
     delete backupCopy.files; // Keep Sheet cell clean & under 50k char limit
@@ -201,15 +195,15 @@ function doPost(e) {
 
     sheet.appendRow(row);
 
+    // Return ONLY the PDF download link to the participant (keep Word/Drive folder admin-only)
+    const pdfDownloadUrl =
+      "https://drive.google.com/uc?export=download&id=" + pdfResult.pdfFile.getId();
+
     return jsonResponse_({
       status: "success",
       submissionId: submissionId,
       pdfUrl: pdfResult.pdfUrl,
-      docxUrl: pdfResult.docxUrl || "",
-      folderUrl: submissionFolder.getUrl(),
-      photosUploaded: photoResults.length,
-      certificateUploaded: certResults.length,
-      documentsUploaded: docResults.length
+      pdfDownloadUrl: pdfDownloadUrl
     });
   } catch (err) {
     Logger.log("doPost Error: " + err + "\n" + (err.stack || ""));
