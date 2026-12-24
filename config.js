@@ -5,8 +5,8 @@
  * mila hua URL (https://script.google.com/macros/s/.../exec) niche paste karein.
  */
 window.TRAINING_REPORT_CONFIG = {
-  // Deployed Google Apps Script Web App URL (alok.mohan@educategirls.ngo)
-  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbwkgpGBqtjzKUwsA0qWH4Fp4wKIZPZMtBuUSxUkvyKe78InIrs6b7NkKpGAMlK56V59/exec",
+  // Deployed Google Apps Script Web App URL
+  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbwteKuCjUYp1jEVLkNfYBMVQ2huxm0_NPxHuPK_j5BzMMCW2DJChWffOzTk-VRAMCHX/exec",
 
   // Organization / Department branding (optional customization)
   DEPARTMENT_LABEL: "",
@@ -38,29 +38,27 @@ window.TRAINING_REPORT_CONFIG = {
 
   // Quality rules (keep the same numbers in apps-script/Code.gs -> CONFIG.QUALITY)
   QUALITY: {
-    // Minimum words across all written sections together
-    MIN_TOTAL_WORDS: 180,
+    // Minimum words across all written sections together (0 = no total limit)
+    MIN_TOTAL_WORDS: 0,
     // Minimum words per field
     MIN_WORDS: {
       objectives: 20,
       experience: 25,
       beneficiaries: 5,
-      listItem: 3,
+      listItem: 1,
       actionActivity: 2,
       actionStrategy: 3,
       actionOutput: 2
     },
-    // Minimum number of filled points / rows
+    // Minimum number of filled points / rows (the other points are optional)
     MIN_POINTS: {
-      keySkills: 2,
-      practicalApplication: 2,
-      expectedOutcomes: 2,
+      keySkills: 1,
+      practicalApplication: 1,
+      expectedOutcomes: 1,
       actionPlan: 1
     }
   },
 
-  // AI quality review on the Preview screen (works once ANTHROPIC_API_KEY is set in Apps Script)
-  AI_REVIEW_ENABLED: true,
 
   // Browser draft storage (text in localStorage, attachments in IndexedDB)
   DRAFT_STORAGE_KEY: "training_report_draft_v4",

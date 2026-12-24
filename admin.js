@@ -1,4 +1,4 @@
-/* Admin dashboard — login, list, filter, detail view and CSV export of submitted training reports. */
+/* Admin dashboard - login, list, filter, detail view and CSV export of submitted training reports. */
 (function () {
   "use strict";
 
@@ -95,7 +95,7 @@
       // Backend older than 2.0.0 treats every request as a report submission
       if (json && json.status === "error" && /आवश्यक फ़ील्ड खाली है/.test(json.message || "")) {
         throw new Error(
-          "Apps Script का नया version (2.0.0) अभी deploy नहीं हुआ है। Apps Script में नया Code.gs पेस्ट करके Deploy → Manage deployments → Edit → New version → Deploy करें।"
+          "Apps Script का नया version (2.1.0) अभी deploy नहीं हुआ है। Apps Script में नया Code.gs पेस्ट करके Deploy → Manage deployments → Edit → New version → Deploy करें।"
         );
       }
       return json;
@@ -137,7 +137,7 @@
 
   function wingLabel(w) {
     const k = wingKey(w);
-    return k === "Basic" ? "बेसिक" : k === "Secondary" ? "माध्यमिक" : w || "—";
+    return k === "Basic" ? "बेसिक" : k === "Secondary" ? "माध्यमिक" : w || "-";
   }
 
   function aiKey(v) {
@@ -152,7 +152,7 @@
     const k = aiKey(r.aiVerdict);
     const cls = k === "pass" ? "v-pass" : k === "improve" ? "v-improve" : k === "reject" ? "v-reject" : "";
     const score = r.aiScore !== "" && r.aiScore != null && k !== "none" ? " · " + escapeHtml(r.aiScore) + "/10" : "";
-    return `<span class="verdict-badge ${cls}">${escapeHtml(r.aiVerdict || "—")}${score}</span>`;
+    return `<span class="verdict-badge ${cls}">${escapeHtml(r.aiVerdict || "-")}${score}</span>`;
   }
 
   // "name: url" lines -> [{name, url}]
@@ -291,7 +291,7 @@
   function renderBars(container, rows, filterSel) {
     const counts = {};
     rows.forEach((r) => {
-      const k = r || "—";
+      const k = r || "-";
       counts[k] = (counts[k] || 0) + 1;
     });
     const list = Object.keys(counts)
@@ -351,13 +351,13 @@
         const pdf = safeUrl(r.pdfUrl);
         return `<tr data-idx="${i}" tabindex="0">
           <td data-label="#">${i + 1}</td>
-          <td class="name-cell"><strong>${escapeHtml(r.participantName || "—")}</strong><span class="muted">${escapeHtml(r.designation || "")}</span></td>
-          <td data-label="जनपद">${escapeHtml(r.district || "—")}</td>
+          <td class="name-cell"><strong>${escapeHtml(r.participantName || "-")}</strong><span class="muted">${escapeHtml(r.designation || "")}</span></td>
+          <td data-label="जनपद">${escapeHtml(r.district || "-")}</td>
           <td data-label="संवर्ग">${escapeHtml(wingLabel(r.wing))}</td>
-          <td data-label="सबमिट">${escapeHtml(r.timestamp || "—")}</td>
-          <td data-label="शब्द">${escapeHtml(r.totalWords || "—")}</td>
+          <td data-label="सबमिट">${escapeHtml(r.timestamp || "-")}</td>
+          <td data-label="शब्द">${escapeHtml(r.totalWords || "-")}</td>
           <td data-label="AI">${verdictBadge(r)}</td>
-          <td data-label="PDF">${pdf ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(pdf)}" target="_blank" rel="noopener" data-stop="1">PDF</a>` : "—"}</td>
+          <td data-label="PDF">${pdf ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(pdf)}" target="_blank" rel="noopener" data-stop="1">PDF</a>` : "-"}</td>
         </tr>`;
       })
       .join("");
@@ -376,11 +376,11 @@
   function listHtml(items, fallbackText) {
     const arr = Array.isArray(items) ? items.filter((v) => String(v || "").trim()) : null;
     if (arr && arr.length) return `<ol class="pv-inline-list">${arr.map((v) => `<li>${escapeHtml(v)}</li>`).join("")}</ol>`;
-    return `<div class="pv-inline-box">${escapeHtml(fallbackText || "—")}</div>`;
+    return `<div class="pv-inline-box">${escapeHtml(fallbackText || "-")}</div>`;
   }
 
   function boxHtml(text) {
-    return `<div class="pv-inline-box">${escapeHtml(text || "—")}</div>`;
+    return `<div class="pv-inline-box">${escapeHtml(text || "-")}</div>`;
   }
 
   function actionPlanHtml(rows, fallbackText) {
@@ -407,7 +407,7 @@
     const d = r.data || {};
     const t = r.text || {};
     lastFocus = document.activeElement;
-    els.detailName.textContent = r.participantName || "—";
+    els.detailName.textContent = r.participantName || "-";
     els.detailSub.textContent = [r.designation, r.district, wingLabel(r.wing)].filter(Boolean).join(" · ");
 
     const link = (url, label) => {
@@ -433,7 +433,7 @@
         ${link(r.docxUrl, "📝 Word फ़ाइल")}
         ${link(r.folderUrl, "📁 Drive फ़ोल्डर")}
       </div>
-      <div class="detail-grid">${info.map((p) => `<div><small>${escapeHtml(p[0])}</small>${escapeHtml(p[1] || "—")}</div>`).join("")}</div>
+      <div class="detail-grid">${info.map((p) => `<div><small>${escapeHtml(p[0])}</small>${escapeHtml(p[1] || "-")}</div>`).join("")}</div>
 
       <div class="pv-inline-heading">AI गुणवत्ता जाँच ${verdictBadge(r)}</div>
       <div class="ai-note-box">${escapeHtml(r.aiNote || "कोई टिप्पणी नहीं।")}</div>
@@ -459,7 +459,7 @@
         ${linksHtml("प्रमाण-पत्र", r.certificate)}
         ${linksHtml("अन्य दस्तावेज", r.documents)}
       </div>
-      <div class="field-hint">डिजिटल हस्ताक्षर: ${escapeHtml(r.signatureName || "—")}</div>
+      <div class="field-hint">डिजिटल हस्ताक्षर: ${escapeHtml(r.signatureName || "-")}</div>
     `;
     els.modal.classList.remove("hidden");
     document.body.style.overflow = "hidden";

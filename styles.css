@@ -779,87 +779,6 @@ textarea {
   color: var(--text-muted);
 }
 
-.words-summary {
-  margin-top: 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 12px 14px;
-  background: var(--surface-muted);
-}
-
-.words-summary:empty {
-  display: none;
-}
-
-.ws-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 10px;
-  flex-wrap: wrap;
-  font-size: 0.9rem;
-}
-
-.ws-head span {
-  color: var(--text-muted);
-  font-size: 0.82rem;
-}
-
-.ws-status {
-  font-weight: 700;
-  color: var(--warning);
-  font-size: 0.85rem;
-}
-
-.ws-head.ok .ws-status {
-  color: var(--success);
-}
-
-.ws-bar {
-  height: 7px;
-  background: #e2e8f0;
-  border-radius: 999px;
-  overflow: hidden;
-  margin: 8px 0 10px;
-}
-
-.ws-bar div {
-  height: 100%;
-  background: linear-gradient(90deg, #f79009, #d49428);
-  border-radius: 999px;
-  transition: width 0.25s ease;
-}
-
-.ws-head.ok + .ws-bar div {
-  background: linear-gradient(90deg, #1d4e89, #0f8a5f);
-}
-
-.ws-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 14px;
-}
-
-.ws-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  background: none;
-  border: none;
-  border-bottom: 1px dashed #e2e8f0;
-  padding: 4px 0;
-  font: inherit;
-  font-size: 0.82rem;
-  color: var(--text);
-  cursor: pointer;
-  text-align: left;
-}
-
-.ws-row:hover span {
-  color: var(--primary-2);
-  text-decoration: underline;
-}
-
 /* Action plan table */
 .table-wrap {
   width: 100%;
@@ -2109,8 +2028,7 @@ textarea {
 
   .info-grid,
   .choice-row,
-  .grid-2,
-  .ws-grid {
+  .grid-2 {
     grid-template-columns: 1fr;
   }
 
@@ -2312,7 +2230,7 @@ textarea {
   }
 }
 
-/* ===== Print Layout — mirrors Training_Report_Format.docx ===== */
+/* ===== Print Layout - mirrors Training_Report_Format.docx ===== */
 @media print {
   @page {
     size: A4;

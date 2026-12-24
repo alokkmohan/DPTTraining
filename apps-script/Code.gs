@@ -1,13 +1,13 @@
 /**
- * Google Apps Script Backend — प्रशिक्षण रिपोर्ट (Training Report)
+ * Google Apps Script Backend - प्रशिक्षण रिपोर्ट (Training Report)
  * Basic & Secondary Education Officers Online Submission Pipeline
  *
  * Actions (POST body is JSON sent as text/plain from GitHub Pages):
- *   submit (default) — validates, AI-reviews, saves files to Drive, builds PDF/Word,
+ *   submit (default) - validates, AI-reviews, saves files to Drive, builds PDF/Word,
  *                      emails PDF to participant, appends a row to the Sheet.
- *   aiReview         — AI quality check of the written sections (used on the Preview screen).
- *   adminLogin       — username/password -> signed session token.
- *   adminList        — all submissions for the admin dashboard (token required).
+ *   aiReview         - AI quality check of the written sections (used on the Preview screen).
+ *   adminLogin       - username/password -> signed session token.
+ *   adminList        - all submissions for the admin dashboard (token required).
  *
  * Secrets live in Project Settings -> Script Properties (never in code):
  *   ADMIN_USERNAME, ADMIN_PASSWORD   admin dashboard login
@@ -16,7 +16,7 @@
  *   GROQ_MODEL                       optional: override the Groq model
  */
 
-const BACKEND_VERSION = "2.0.0";
+const BACKEND_VERSION = "2.1.0";
 
 const CONFIG = {
   // Sheet name inside the bound Google Spreadsheet (or specify SPREADSHEET_ID below)
@@ -43,22 +43,22 @@ const CONFIG = {
 
   TIMEZONE: "Asia/Kolkata",
 
-  // Quality rules — keep the same numbers as config.js -> QUALITY
+  // Quality rules - keep the same numbers as config.js -> QUALITY
   QUALITY: {
-    MIN_TOTAL_WORDS: 180,
+    MIN_TOTAL_WORDS: 0, // 0 = no total limit
     MIN_WORDS: {
       objectives: 20,
       experience: 25,
       beneficiaries: 5,
-      listItem: 3,
+      listItem: 1,
       actionActivity: 2,
       actionStrategy: 3,
       actionOutput: 2
     },
     MIN_POINTS: {
-      keySkills: 2,
-      practicalApplication: 2,
-      expectedOutcomes: 2,
+      keySkills: 1,
+      practicalApplication: 1,
+      expectedOutcomes: 1,
       actionPlan: 1
     }
   },
@@ -203,7 +203,7 @@ function handleSubmit_(data) {
   if (dupKey) {
     const prev = cache.get(dupKey);
     if (prev === "PENDING") {
-      return { status: "error", message: "यह रिपोर्ट अभी सबमिट हो रही है। कृपया 1–2 मिनट प्रतीक्षा करें।" };
+      return { status: "error", message: "यह रिपोर्ट अभी सबमिट हो रही है। कृपया 1-2 मिनट प्रतीक्षा करें।" };
     }
     if (prev) return JSON.parse(prev);
     cache.put(dupKey, "PENDING", 600);
@@ -216,7 +216,7 @@ function handleSubmit_(data) {
       if (dupKey) cache.remove(dupKey);
       return {
         status: "quality_rejected",
-        message: "AI जाँच में पाया गया कि रिपोर्ट के कुछ भागों में वास्तविक विवरण नहीं है। सुझाव के अनुसार सुधार करके पुनः सबमिट करें।",
+        message: "रिपोर्ट के कुछ भागों में स्पष्ट विवरण नहीं मिला। नीचे बताए भाग देखकर पुनः सबमिट करें।",
         ai: publicAi_(ai)
       };
     }
@@ -343,7 +343,7 @@ function emailPdfToParticipant_(data, submissionId, pdfFile) {
       "</div>";
     MailApp.sendEmail({
       to: recipient,
-      subject: "प्रशिक्षण रिपोर्ट (Training Report) — " + submissionId + " | " + (data.trainingName || ""),
+      subject: "प्रशिक्षण रिपोर्ट (Training Report): " + submissionId + " | " + (data.trainingName || ""),
       htmlBody: htmlBody,
       name: "प्रशिक्षण प्रतिवेदन | Samagra Shiksha",
       attachments: [pdfFile.getBlob()]
@@ -390,7 +390,7 @@ function validatePayload_(data) {
     throw new Error("ईमेल आईडी सही नहीं है।");
   }
   if (!/^[6-9]\d{9}$/.test(normalizeMobile_(data.participantMobile))) {
-    throw new Error("मोबाइल नंबर सही नहीं है (10 अंक, 6–9 से शुरू)।");
+    throw new Error("मोबाइल नंबर सही नहीं है (10 अंक, 6-9 से शुरू)।");
   }
   if (!data.declarationAccepted) {
     throw new Error("घोषणा चेकबॉक्स स्वीकार करना अनिवार्य है।");
@@ -453,7 +453,7 @@ function validateQuality_(d) {
   checkText("7. अनुभव एवं सुझाव", d.experience, MW.experience);
 
   const total = totalWords_(d);
-  if (total < Q.MIN_TOTAL_WORDS) {
+  if (Q.MIN_TOTAL_WORDS > 0 && total < Q.MIN_TOTAL_WORDS) {
     problems.push("पूरी रिपोर्ट में कम से कम " + Q.MIN_TOTAL_WORDS + " शब्द आवश्यक (अभी " + total + ")");
   }
   if (problems.length) {
@@ -552,24 +552,24 @@ function totalWords_(d) {
 
 /* ==================== AI QUALITY REVIEW ==================== */
 
-const AI_PROMPT_VERSION = "v1";
+const AI_PROMPT_VERSION = "v2";
 const AI_SECTIONS_ = ["objectives", "keySkills", "practicalApplication", "actionPlan", "beneficiaries", "expectedOutcomes", "experience"];
 const AI_PROBLEMS_ = ["filler", "gibberish", "copied_question", "duplicate", "irrelevant", "too_generic", "incomplete"];
 
 // Hindi messages are fixed here, so the officer never sees machine-written Hindi
 const AI_PROBLEM_MSG_HI_ = {
-  filler: "इस भाग में केवल औपचारिक/भराव वाले शब्द हैं — कृपया अपने शब्दों में वास्तविक विवरण लिखें।",
-  gibberish: "यह टेक्स्ट अर्थहीन लग रहा है — कृपया सार्थक विवरण लिखें।",
-  copied_question: "इस भाग में प्रश्न/निर्देश की ही कॉपी है — कृपया अपना उत्तर लिखें।",
-  duplicate: "यही टेक्स्ट दूसरे भाग में भी लिखा है — हर भाग में अलग विवरण लिखें।",
-  irrelevant: "यह विवरण इस प्रशिक्षण या इस भाग के प्रश्न से संबंधित नहीं लगता — कृपया प्रशिक्षण से जुड़ी बात लिखें।",
-  too_generic: "विवरण बहुत सामान्य है — प्रशिक्षण में क्या सीखा और क्या करेंगे, इसके ठोस उदाहरण जोड़ें।",
-  incomplete: "विवरण अधूरा लग रहा है — कृपया थोड़ा और विस्तार से लिखें।"
+  filler: "इस भाग में केवल औपचारिक/भराव वाले शब्द हैं। कृपया अपने शब्दों में वास्तविक विवरण लिखें।",
+  gibberish: "यह टेक्स्ट अर्थहीन लग रहा है। कृपया सार्थक विवरण लिखें।",
+  copied_question: "इस भाग में प्रश्न/निर्देश की ही कॉपी है। कृपया अपना उत्तर लिखें।",
+  duplicate: "यही टेक्स्ट दूसरे भाग में भी लिखा है। हर भाग में अलग विवरण लिखें।",
+  irrelevant: "यह विवरण इस प्रशिक्षण या इस भाग के प्रश्न से संबंधित नहीं लगता। कृपया प्रशिक्षण से जुड़ी बात लिखें।",
+  too_generic: "विवरण बहुत सामान्य है। प्रशिक्षण में क्या सीखा और क्या करेंगे, इसके ठोस उदाहरण जोड़ें।",
+  incomplete: "विवरण अधूरा लग रहा है। कृपया थोड़ा और विस्तार से लिखें।"
 };
 const AI_SUMMARY_HI_ = {
   pass: "रिपोर्ट सार्थक एवं प्रशिक्षण से संबंधित है।",
   needs_improvement: "रिपोर्ट स्वीकार्य है, पर कुछ भागों को और ठोस बनाया जा सकता है।",
-  reject: "रिपोर्ट के कुछ भागों में वास्तविक विवरण नहीं है — सुधार के बाद ही सबमिट होगी।"
+  reject: "रिपोर्ट के कुछ भागों में वास्तविक विवरण नहीं है। सुधार के बाद ही सबमिट होगी।"
 };
 
 const AI_SYSTEM_PROMPT_ = [
@@ -578,7 +578,8 @@ const AI_SYSTEM_PROMPT_ = [
   "The text may be in Hindi, English or Hinglish (romanised Hindi), often in simple language with spelling or grammar mistakes. Do not penalise language, grammar, spelling or style. A short but genuine and relevant answer is fine. Minimum word counts have already been checked.",
   "",
   "verdict:",
-  "- \"reject\" only when the report clearly fails: filler such as \"ok\", \"test\", \"same as above\", \"ठीक है\"; random letters; the same text pasted into several sections; the section's own question copied back; or text plainly unrelated to the training or to what the section asks (a story, a news article, lorem ipsum).",
+  "- \"reject\" only when the report clearly fails: filler such as \"ok\", \"test\", \"same as above\", \"ठीक है\"; random letters; the section's own question copied back; or text plainly unrelated to the training or to what the section asks (a story, a news article, lorem ipsum).",
+  "- Never reject because the same or similar text appears in more than one section, or because answers are short: at most list it as an \"improve\" issue. Officers should not be pressed to write more than they wish.",
   "- \"needs_improvement\" when every section is genuine but one or more are so generic that they could have been written without attending (for example only \"training was very good and useful\" with nothing specific).",
   "- \"pass\" otherwise.",
   "When unsure between \"reject\" and \"needs_improvement\", choose \"needs_improvement\": rejecting a genuine report stops a real officer from submitting.",
@@ -845,7 +846,7 @@ function normalizeAiResult_(p) {
       return {
         section: it.section,
         problem: problem,
-        severity: it.severity === "reject" ? "reject" : "improve",
+        severity: it.severity === "reject" && problem !== "duplicate" ? "reject" : "improve",
         note: String(it.note || "").slice(0, 300),
         message: AI_PROBLEM_MSG_HI_[problem]
       };
@@ -860,15 +861,14 @@ function normalizeAiResult_(p) {
 }
 
 function publicAi_(ai) {
+  // Officers see only which sections to fix: no verdict text, score or summary
   if (!ai || !ai.available) return { enabled: Boolean(ai && ai.enabled), available: false };
   return {
     enabled: true,
     available: true,
     verdict: ai.verdict,
-    score: ai.score,
-    summary: ai.summaryHi,
     issues: (ai.issues || []).map(function (it) {
-      return { section: it.section, severity: it.severity, problem: it.problem, message: it.message };
+      return { section: it.section, severity: it.severity, message: it.message };
     })
   };
 }
@@ -1065,7 +1065,7 @@ function safeEqual_(a, b) {
 function withLock_(ms, fn) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(ms)) {
-    throw new Error("सर्वर अभी व्यस्त है। कृपया कुछ सेकंड बाद पुनः सबमिट करें — आपका ड्राफ्ट सुरक्षित है।");
+    throw new Error("सर्वर अभी व्यस्त है। कृपया कुछ सेकंड बाद पुनः सबमिट करें। आपका ड्राफ्ट सुरक्षित है।");
   }
   try {
     return fn();
@@ -1208,7 +1208,7 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
     data.trainingType === "ऑनलाइन (Online)" ? "☑ ऑनलाइन" : "☐ ऑनलाइन"
   ].join("    ");
 
-  const deptFull = data.departmentWing ? data.departmentWing + " — " + (data.department || "") : data.department || "";
+  const deptFull = data.departmentWing ? data.departmentWing + ", " + (data.department || "") : data.department || "";
 
   const genRows = [
     ["1. प्रशिक्षण का नाम", data.trainingName || ""],
@@ -1238,7 +1238,7 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
 
   addHeading_(body, "1. प्रशिक्षण का उद्देश्य (Objectives of the Training)", FONT_FAMILY);
   addDesc_(body, "प्रशिक्षण आयोजित किए जाने का मुख्य उद्देश्य एवं इससे अपेक्षित दक्षताओं/क्षमताओं का संक्षिप्त विवरण।", FONT_FAMILY);
-  addBoxedText_(body, data.objectives || "—", FONT_FAMILY);
+  addBoxedText_(body, data.objectives || "-", FONT_FAMILY);
 
   addHeading_(body, "2. प्रशिक्षण से अर्जित प्रमुख कौशल (Key skills)", FONT_FAMILY);
   addDesc_(body, "प्रशिक्षण के दौरान प्राप्त महत्वपूर्ण जानकारियों, नई अवधारणाओं, कौशलों एवं नवाचारों का बिंदुवार उल्लेख करें।", FONT_FAMILY);
@@ -1256,7 +1256,7 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
   ];
   const actionRows = Array.isArray(data.actionPlan) ? data.actionPlan : [];
   if (actionRows.length === 0) {
-    apData.push(["1", "—", "—", "—", "—"]);
+    apData.push(["1", "-", "-", "-", "-"]);
   } else {
     for (let i = 0; i < actionRows.length; i++) {
       const item = actionRows[i];
@@ -1283,7 +1283,7 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
 
   addHeading_(body, "5. संभावित लाभार्थी (Target Beneficiaries)", FONT_FAMILY);
   addDesc_(body, "प्रशिक्षण से प्राप्त ज्ञान एवं कौशल के प्रभाव से लाभान्वित होने वाले हितधारकों का उल्लेख करें।", FONT_FAMILY);
-  addBoxedText_(body, data.beneficiaries || "—", FONT_FAMILY);
+  addBoxedText_(body, data.beneficiaries || "-", FONT_FAMILY);
 
   addHeading_(body, "6. अपेक्षित परिणाम एवं प्रभाव (Expected Outcomes and Impact)", FONT_FAMILY);
   addDesc_(body, "प्रशिक्षण के उपरांत कार्यक्षमता, गुणवत्ता, दक्षता एवं विभागीय कार्यों में होने वाले संभावित प्रभावों का उल्लेख करें।", FONT_FAMILY);
@@ -1291,7 +1291,7 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
 
   addHeading_(body, "7. प्रशिक्षण के अनुभव एवं सुझाव (Training Experience and Suggestions)", FONT_FAMILY);
   addDesc_(body, "(प्रशिक्षण की प्रमुख विशेषताएँ एवं उपयोगिता, महत्वपूर्ण जानकारियाँ/अनुभव, भविष्य में प्रशिक्षण को और अधिक प्रभावी बनाने हेतु सुझाव)", FONT_FAMILY);
-  addBoxedText_(body, data.experience || "—", FONT_FAMILY);
+  addBoxedText_(body, data.experience || "-", FONT_FAMILY);
 
   addHeading_(body, "8. संलग्नक एवं फोटोग्राफ (Supporting Documents and Photographs)", FONT_FAMILY);
   addAttachmentLine_(body, "1. प्रशिक्षण कार्यक्रम के दौरान लिए गए फोटोग्राफ:", attachments.photos, FONT_FAMILY);
@@ -1374,7 +1374,7 @@ function addDesc_(body, text, fontFamily) {
 }
 
 function addBoxedText_(body, text, fontFamily) {
-  const tbl = body.appendTable([[text || "—"]]);
+  const tbl = body.appendTable([[text || "-"]]);
   tbl.setBorderColor("#777777");
   tbl.setBorderWidth(0.5);
   tbl.setColumnWidth(0, 507);
@@ -1386,7 +1386,7 @@ function addBoxedText_(body, text, fontFamily) {
 function addNumberedParagraphs_(body, items, fontFamily) {
   const list = Array.isArray(items) ? items.filter(function (v) { return String(v || "").trim() !== ""; }) : [];
   if (list.length === 0) {
-    body.appendParagraph("—").editAsText().setFontFamily(fontFamily).setFontSize(9.5);
+    body.appendParagraph("-").editAsText().setFontFamily(fontFamily).setFontSize(9.5);
     return;
   }
   for (let i = 0; i < list.length; i++) {

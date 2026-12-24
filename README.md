@@ -1,20 +1,20 @@
-# प्रशिक्षण रिपोर्ट (Training Report) — Online Portal Setup
+# प्रशिक्षण रिपोर्ट (Training Report): Online Portal Setup
 
 बेसिक एवं माध्यमिक शिक्षा (Basic & Secondary Education) के अधिकारियों द्वारा प्रशिक्षण उपरांत ऑनलाइन रिपोर्ट भरने के लिए **Google Workspace + Apps Script + GitHub Pages** पर आधारित complete system।
 
-यह पोर्टल मूल फ़ाइल [Training_Report_Format.docx](Training_Report_Format.docx) के सभी सेक्शन (General Information, Sections 1–8, Action Plan Table, Photographs/Certificate/Documents Upload, Date & Digital Declaration Signature) को ऑनलाइन लाता है।
+यह पोर्टल मूल फ़ाइल [Training_Report_Format.docx](Training_Report_Format.docx) के सभी सेक्शन (General Information, Sections 1-8, Action Plan Table, Photographs/Certificate/Documents Upload, Date & Digital Declaration Signature) को ऑनलाइन लाता है।
 
 ---
 
 ## मुख्य सुविधाएँ
 
-- **होम पेज**: प्रशिक्षण की जानकारी (नाम, संस्थान, स्थान, अवधि, प्रकार) सुंदर कार्ड्स में; फिर प्रश्न — *"क्या आपने इस प्रशिक्षण में प्रतिभाग किया था?"* — "हाँ" चुनने पर ही फ़ॉर्म आगे बढ़ता है।
+- **होम पेज**: प्रशिक्षण की जानकारी (नाम, संस्थान, स्थान, अवधि, प्रकार) सुंदर कार्ड्स में; फिर प्रश्न, *"क्या आपने इस प्रशिक्षण में प्रतिभाग किया था?"*, "हाँ" चुनने पर ही फ़ॉर्म आगे बढ़ता है।
 - **11-step wizard**: हर step पर अनिवार्य (mandatory) फ़ील्ड की जाँच, फ़ील्ड के नीचे ही त्रुटि संदेश, नीचे progress bar।
-- **गुणवत्ता जाँच (नियम-आधारित)**: पूरी रिपोर्ट में कम से कम **180 शब्द**, हर भाग में न्यूनतम शब्द/बिंदु; "ok", "test", "ठीक है", "asdf", "aaafi aadfi" जैसे उत्तर, दोहराए शब्द, प्रश्न की कॉपी, और एक ही टेक्स्ट कई भागों में — सब रोके जाते हैं। यही नियम सर्वर (`Code.gs`) पर भी दोबारा चलते हैं।
-- **AI गुणवत्ता जाँच (Groq)**: Preview पर AI देखता है कि उत्तर सार्थक और प्रशिक्षण से संबंधित हैं या नहीं। *अस्वीकृत* → सुधार के बिना सबमिट नहीं; *सुधार योग्य* → सुझाव दिखते हैं, फिर भी सबमिट हो सकता है। AI उपलब्ध न हो तो नियम-आधारित जाँच से काम चलता रहता है।
-- **ड्राफ्ट कभी नहीं खोता**: टेक्स्ट, चुना हुआ step और संलग्न फ़ाइलें उसी डिवाइस में सेव रहती हैं — गलती से Back, Refresh या ब्राउज़र बंद होने पर भी वहीं से आगे भरें। मोबाइल/ब्राउज़र का Back बटन पिछले step पर ले जाता है।
+- **गुणवत्ता जाँच (नियम-आधारित)**: हर भाग में न्यूनतम शब्द; तीन-बिंदु वाले भागों (कौशल, व्यावहारिक उपयोग, अपेक्षित परिणाम) में केवल **1 बिंदु अनिवार्य**, बाकी वैकल्पिक। "ok", "test", "ठीक है", "asdf", "aaafi aadfi" जैसे उत्तर, दोहराए शब्द और प्रश्न की कॉपी रोके जाते हैं। पूरी रिपोर्ट की कुल शब्द-सीमा डिफ़ॉल्ट रूप से बंद है (`MIN_TOTAL_WORDS: 0`)। यही नियम सर्वर (`Code.gs`) पर भी दोबारा चलते हैं।
+- **AI गुणवत्ता जाँच (Groq)**: सबमिट होते समय सर्वर पर AI देखता है कि उत्तर सार्थक और प्रशिक्षण से संबंधित हैं या नहीं। परिणाम और स्कोर **केवल Admin** को (Sheet और Dashboard में) दिखते हैं, अधिकारी को नहीं। केवल पूरी तरह अर्थहीन/असंबंधित उत्तर होने पर अधिकारी को बताया जाता है कि किस भाग में सुधार करना है। AI उपलब्ध न हो तो रिपोर्ट नियम-आधारित जाँच से सबमिट हो जाती है।
+- **ड्राफ्ट कभी नहीं खोता**: टेक्स्ट, चुना हुआ step और संलग्न फ़ाइलें उसी डिवाइस में सेव रहती हैं, गलती से Back, Refresh या ब्राउज़र बंद होने पर भी वहीं से आगे भरें। मोबाइल/ब्राउज़र का Back बटन पिछले step पर ले जाता है।
 - **मोबाइल-फ्रेंडली**: छोटी स्क्रीन पर कार्ययोजना तालिका कार्ड्स में बदल जाती है, बटन बड़े और नीचे fixed।
-- **Admin Dashboard** (`admin.html`): लॉगिन करके सभी रिपोर्ट एक जगह — खोज, जनपद/संवर्ग/पदनाम/AI/तिथि फ़िल्टर, जनपद-वार गिनती, हर रिपोर्ट का पूरा विवरण (Word फ़ाइल या Sheet खोले बिना), PDF/Word/Drive लिंक और CSV डाउनलोड।
+- **Admin Dashboard** (`admin.html`): लॉगिन करके सभी रिपोर्ट एक जगह, खोज, जनपद/संवर्ग/पदनाम/AI/तिथि फ़िल्टर, जनपद-वार गिनती, हर रिपोर्ट का पूरा विवरण (Word फ़ाइल या Sheet खोले बिना), PDF/Word/Drive लिंक और CSV डाउनलोड।
 - **डुप्लीकेट से बचाव**: नेटवर्क की वजह से दोबारा सबमिट होने पर भी एक ही entry बनती है।
 
 ---
@@ -38,8 +38,8 @@
 
 ## Pipeline कैसे काम करता है?
 
-1. **GitHub Pages** पर फ़ॉर्म public link के रूप में host होता है — अधिकारी बिना Google login के भर सकते हैं।
-2. Preview पर फ़ॉर्म `aiReview` request भेजता है; Apps Script Groq से जाँच करवाकर परिणाम दिखाता है (परिणाम 6 घंटे cache रहता है)।
+1. **GitHub Pages** पर फ़ॉर्म public link के रूप में host होता है, अधिकारी बिना Google login के भर सकते हैं।
+2. अधिकारी Preview देखकर सबमिट करता है (Preview पर कोई AI परिणाम नहीं दिखता)।
 3. सबमिट करने पर Apps Script:
    - नियम-आधारित और AI जाँच दोबारा करता है;
    - **Google Drive** में `Training_Reports_Submissions / YYYY-MM / Basic_या_Secondary_<नाम>_<ID>` फ़ोल्डर बनाकर फ़ोटो, प्रमाण-पत्र और दस्तावेज सेव करता है;
@@ -60,7 +60,7 @@
 3. **Project Settings (⚙️)** → **"Show 'appsscript.json' manifest file in editor"** ON करें, और `appsscript.json` में [`apps-script/appsscript.json`](apps-script/appsscript.json) पेस्ट करके Save करें।
 
 ### Step 3: Script Properties (पासवर्ड और AI key) जोड़ें
-ये गोपनीय मान **कभी भी** `config.js` या GitHub में न डालें — GitHub repo public है।
+ये गोपनीय मान **कभी भी** `config.js` या GitHub में न डालें, GitHub repo public है।
 
 **Project Settings (⚙️) → Script Properties → Add script property**:
 
@@ -73,17 +73,17 @@
 
 - पासवर्ड बदलते ही सभी पुराने admin सत्र अपने आप समाप्त हो जाते हैं।
 - 5 गलत लॉगिन प्रयासों के बाद 15 मिनट के लिए लॉगिन रुक जाता है।
-- `TOKEN_SECRET` property script खुद बनाता है — उसे न बदलें, न किसी से साझा करें।
+- `TOKEN_SECRET` property script खुद बनाता है, उसे न बदलें, न किसी से साझा करें।
 
 ### Step 4: `setup` और `testAiReview` चलाएँ
 1. Function dropdown से **`setup`** चुनें → **Run**। पहली बार permissions मांगने पर **Review Permissions → Account → Advanced → Go to ... → Allow** करें।
    - Sheet में `Responses` टैब की headers और Drive में `Training_Reports_Submissions` फ़ोल्डर बन जाएगा। पुरानी Sheet में नए कॉलम (मोबाइल, कुल शब्द, AI परिणाम...) अपने आप अंत में जुड़ जाते हैं।
-2. **`testAiReview`** चलाएँ — Execution log में `"verdict": "reject"` दिखे तो AI जाँच ठीक काम कर रही है।
+2. **`testAiReview`** चलाएँ, Execution log में `"verdict": "reject"` दिखे तो AI जाँच ठीक काम कर रही है।
 
 ### Step 5: Web App Deploy करें
 - **पहली बार**: **Deploy → New deployment → Web app**; Execute as: `Me`; Who has access: `Anyone` → **Deploy** → मिला URL `config.js` के `APPS_SCRIPT_URL` में डालें।
 - **कोड बदलने के बाद (ज़रूरी)**: **Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy**। ऐसा न करने पर पुराना कोड ही चलता रहेगा। URL वही रहता है।
-- जाँच: Web App URL ब्राउज़र में खोलें — `"version": "2.0.0"` और `features.aiReview: true`, `features.adminLogin: true` दिखना चाहिए।
+- जाँच: Web App URL ब्राउज़र में खोलें, `"version": "2.1.0"` और `features.aiReview: true`, `features.adminLogin: true` दिखना चाहिए।
 
 > **टिप:** Workspace account में `Anyone` विकल्प बंद हो या Drive public link पर रोक हो, तो `Code.gs` में `SHARE_PDF_WITH_LINK: false` कर दें (admin को सारे links फिर भी दिखेंगे)।
 
@@ -97,9 +97,9 @@
 
 ## बाद में बदलाव कैसे करें?
 - **नई ट्रेनिंग के लिए**: `config.js` में `DEFAULT_TRAINING` (नाम, संस्थान, स्थान, तिथियाँ, प्रकार) बदलें। पुरानी ट्रेनिंग का ड्राफ्ट अपने आप नई ट्रेनिंग में नहीं आता।
-- **शब्द-सीमा / गुणवत्ता नियम**: `config.js` → `QUALITY` और `Code.gs` → `CONFIG.QUALITY` — **दोनों में एक जैसे** मान रखें।
-- **UI बदलाव** के बाद `index.html` / `admin.html` में `?v=11` को `?v=12` करें ताकि मोबाइल पर पुरानी cached फ़ाइलें न चलें।
-- **AI जाँच बंद करनी हो**: `Code.gs` में `AI_REVIEW_ENABLED: false` (या `config.js` में `AI_REVIEW_ENABLED: false`)। अस्वीकृत रिपोर्ट भी सबमिट होने देनी हो तो `AI_BLOCK_ON_REJECT: false`।
+- **शब्द-सीमा / गुणवत्ता नियम**: `config.js` → `QUALITY` और `Code.gs` → `CONFIG.QUALITY`, **दोनों में एक जैसे** मान रखें।
+- **UI बदलाव** के बाद `index.html` / `admin.html` में `?v=13` को `?v=14` करें ताकि मोबाइल पर पुरानी cached फ़ाइलें न चलें।
+- **AI जाँच बंद करनी हो**: `Code.gs` में `AI_REVIEW_ENABLED: false`। अस्वीकृत रिपोर्ट भी सबमिट होने देनी हो तो `AI_BLOCK_ON_REJECT: false`।
 
 ---
 

@@ -11,7 +11,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=13" />
 </head>
 <body>
   <header class="site-header">
@@ -44,11 +44,11 @@
     <div class="banner banner-info hidden" id="draftBanner" role="status">
       <span>💾</span>
       <div class="draft-banner-body">
-        <div id="draftBannerText">आपका पिछला ड्राफ्ट वापस लाया गया है — जहाँ छोड़ा था वहीं से आगे भरें।</div>
+        <div id="draftBannerText">आपका पिछला ड्राफ्ट वापस लाया गया है। जहाँ छोड़ा था वहीं से आगे भरें।</div>
         <div class="draft-banner-actions">
           <button type="button" class="link-btn" id="btnStartFresh">नई रिपोर्ट शुरू करें (ड्राफ्ट मिटाएँ)</button>
           <span class="hidden" id="startFreshConfirm">
-            पक्का? पूरा ड्राफ्ट मिट जाएगा —
+            पक्का? पूरा ड्राफ्ट मिट जाएगा।
             <button type="button" class="link-btn link-danger" id="btnStartFreshYes">हाँ, मिटाएँ</button>
             <button type="button" class="link-btn" id="btnStartFreshNo">रद्द करें</button>
           </span>
@@ -72,7 +72,7 @@
       <input type="hidden" id="endDate" />
       <input type="hidden" id="trainingType" />
 
-      <!-- STEP 1: Home — training information + participation check -->
+      <!-- STEP 1: Home - training information + participation check -->
       <section class="wizard-step home-step" data-step="0" data-step-title="प्रशिक्षण की जानकारी" aria-labelledby="homeTrainingName">
         <div class="hero-card">
           <div class="hero-kicker">प्रशिक्षण उपरांत रिपोर्ट &bull; Post-Training Report</div>
@@ -87,7 +87,7 @@
             </div>
             <div class="info-content">
               <div class="info-label">आयोजक संस्थान <span>Organizing Institute</span></div>
-              <div class="info-value" id="homeInstitute">—</div>
+              <div class="info-value" id="homeInstitute">-</div>
             </div>
           </div>
           <div class="info-card">
@@ -96,7 +96,7 @@
             </div>
             <div class="info-content">
               <div class="info-label">प्रशिक्षण का स्थान <span>Venue</span></div>
-              <div class="info-value" id="homeLocation">—</div>
+              <div class="info-value" id="homeLocation">-</div>
             </div>
           </div>
           <div class="info-card">
@@ -105,7 +105,7 @@
             </div>
             <div class="info-content">
               <div class="info-label">प्रशिक्षण की अवधि <span>Duration</span></div>
-              <div class="info-value" id="homeDuration">—</div>
+              <div class="info-value" id="homeDuration">-</div>
               <div class="info-sub" id="homeDays"></div>
             </div>
           </div>
@@ -115,18 +115,17 @@
             </div>
             <div class="info-content">
               <div class="info-label">प्रशिक्षण का प्रकार <span>Type</span></div>
-              <div class="info-value" id="homeType">—</div>
+              <div class="info-value" id="homeType">-</div>
             </div>
           </div>
         </div>
 
         <div class="note-card">
-          <h3>रिपोर्ट भरने से पहले ध्यान दें</h3>
+          <h3>उपयोगी जानकारी</h3>
           <ul class="check-list">
-            <li>रिपोर्ट में <strong>11 छोटे भाग</strong> हैं — भरने में लगभग 15–20 मिनट लगेंगे।</li>
-            <li>सभी विवरण <strong>अपने शब्दों में</strong> लिखें। पूरी रिपोर्ट में कम से कम <strong><span id="homeMinWords">180</span> शब्द</strong> आवश्यक हैं — "ok", "test" जैसे उत्तर स्वीकार नहीं होंगे।</li>
+            <li>रिपोर्ट में <strong>11 छोटे भाग</strong> हैं। भरने में लगभग 15-20 मिनट लगेंगे।</li>
             <li><span class="req">*</span> चिह्नित फ़ील्ड अनिवार्य हैं। फोटो, प्रमाण-पत्र व अन्य दस्तावेज अपलोड करना वैकल्पिक है।</li>
-            <li>आपका लिखा हुआ अपने आप सेव होता रहता है — गलती से पेज बंद/रिफ्रेश होने पर भी ड्राफ्ट सुरक्षित रहेगा।</li>
+            <li>आपका लिखा हुआ अपने आप सेव होता रहता है, गलती से पेज बंद/रिफ्रेश होने पर भी ड्राफ्ट सुरक्षित रहेगा।</li>
           </ul>
         </div>
 
@@ -380,7 +379,7 @@
                 <th class="col-sno">क्र.<br />सं.</th>
                 <th>प्रस्तावित गतिविधि<small>(Proposed Activity)</small></th>
                 <th>कार्यान्वयन की रणनीति<small>(Implementation Strategy)</small></th>
-                <th class="col-timeline">समय-सीमा<small>(Timeline: से – तक)</small></th>
+                <th class="col-timeline">समय-सीमा<small>(Timeline: से - तक)</small></th>
                 <th>अपेक्षित आउटपुट<small>(Expected Output)</small></th>
                 <th class="col-act"></th>
               </tr>
@@ -458,7 +457,6 @@
           <div class="word-meter" id="meter-experience"></div>
           <div class="field-error" data-error-for="experience"></div>
         </div>
-        <div class="words-summary" id="wordsSummaryExperience"></div>
         <div class="field-error" data-error-for="totalWords"></div>
       </section>
 
@@ -477,7 +475,7 @@
             <div class="upload-card-head">
               <div>
                 <div class="upload-title">1. प्रशिक्षण के दौरान लिए गए फोटोग्राफ (Photographs)</div>
-                <div class="upload-sub">JPG, PNG, WebP — अधिकतम 10 फ़ोटो (बड़े फ़ोटो अपने आप छोटे हो जाएँगे)</div>
+                <div class="upload-sub">JPG, PNG, WebP | अधिकतम 10 फ़ोटो (बड़े फ़ोटो अपने आप छोटे हो जाएँगे)</div>
               </div>
               <label class="file-btn">
                 + फ़ोटो चुनें
@@ -505,7 +503,7 @@
             <div class="upload-card-head">
               <div>
                 <div class="upload-title">3. प्रस्तुति, अध्ययन सामग्री अथवा अन्य दस्तावेज (Presentations / Study Material)</div>
-                <div class="upload-sub">PDF, PPT, PPTX, DOC, DOCX, XLS, XLSX या Image — अधिकतम 5 फ़ाइलें</div>
+                <div class="upload-sub">PDF, PPT, PPTX, DOC, DOCX, XLS, XLSX या Image | अधिकतम 5 फ़ाइलें</div>
               </div>
               <label class="file-btn">
                 + दस्तावेज चुनें
@@ -524,7 +522,7 @@
           <div class="section-badge">✓</div>
           <div>
             <h2 id="sec-sign">घोषणा एवं प्रस्तुति (Declaration &amp; Submission)</h2>
-            <p>रिपोर्ट प्रस्तुत करने की तिथि एवं डिजिटल हस्ताक्षर — अपना वही पूरा नाम टाइप करें जो भाग 2 में लिखा है।</p>
+            <p>रिपोर्ट प्रस्तुत करने की तिथि एवं डिजिटल हस्ताक्षर। अपना वही पूरा नाम टाइप करें जो भाग 2 में लिखा है।</p>
           </div>
         </div>
 
@@ -536,7 +534,7 @@
           </div>
 
           <div class="field">
-            <label for="signatureName">डिजिटल हस्ताक्षर — पूरा नाम (Digital Signature)<span class="req">*</span></label>
+            <label for="signatureName">डिजिटल हस्ताक्षर: पूरा नाम (Digital Signature)<span class="req">*</span></label>
             <input type="text" id="signatureName" name="signatureName" required placeholder="प्रतिभागी का पूरा नाम लिखें" />
             <div class="field-error" data-error-for="signatureName"></div>
           </div>
@@ -552,7 +550,6 @@
           <div class="field-error" data-error-for="declarationCheck"></div>
         </div>
 
-        <div class="words-summary" id="wordsSummaryFinal"></div>
       </section>
 
       <!-- Bottom Wizard Navigation + Progress Slider -->
@@ -563,7 +560,7 @@
           <div class="wizard-progress">
             <div class="wizard-progress-meta">
               <span id="wizardStepLabel">भाग 1 / 11</span>
-              <span class="words-pill hidden" id="wizardWordsLabel">शब्द 0 / 180</span>
+              <span class="words-pill hidden" id="wizardWordsLabel"></span>
             </div>
             <div class="wizard-slider-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="9" id="wizardProgressBar">
               <div class="wizard-slider-fill" id="wizardSliderFill" style="width: 9%;"></div>
@@ -583,14 +580,14 @@
     <section class="preview-screen hidden" id="previewScreen" aria-live="polite">
       <div class="preview-banner">
         <h2>कृपया अपनी रिपोर्ट की जाँच करें (Preview)</h2>
-        <p>सभी विवरण सही हों तो <strong>"OK — सबमिट करें"</strong> दबाएँ, अन्यथा <strong>"✎ बदलें"</strong> से सुधार करें।</p>
+        <p>सभी विवरण सही हों तो <strong>"OK, सबमिट करें"</strong> दबाएँ, अन्यथा <strong>"✎ बदलें"</strong> से सुधार करें।</p>
       </div>
       <div class="quality-panel" id="qualityPanel"></div>
       <div class="preview-body" id="previewBody"></div>
       <div class="preview-actions">
         <button type="button" class="btn btn-outline" id="btnEditFromPreview">✎ अपडेट करें (Update)</button>
         <button type="button" class="btn btn-ghost" id="btnPrintFromPreview">प्रिंट प्रिव्यू</button>
-        <button type="button" class="btn btn-primary" id="btnConfirmSubmit">✓ OK — रिपोर्ट सबमिट करें</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmSubmit">✓ OK, रिपोर्ट सबमिट करें</button>
       </div>
     </section>
 
@@ -623,7 +620,7 @@
   <!-- Printable Official Format -->
   <div class="print-view" id="printView"></div>
 
-  <script src="config.js?v=11"></script>
-  <script src="app.js?v=11"></script>
+  <script src="config.js?v=13"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>

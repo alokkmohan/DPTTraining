@@ -5,13 +5,13 @@
   const CFG = window.TRAINING_REPORT_CONFIG || {};
   const TRAINING = CFG.DEFAULT_TRAINING || {};
   const QUALITY = CFG.QUALITY || {};
-  const MIN_TOTAL_WORDS = QUALITY.MIN_TOTAL_WORDS || 180;
+  const MIN_TOTAL_WORDS = Number(QUALITY.MIN_TOTAL_WORDS) || 0; // 0 = no total limit
   const MIN_WORDS = Object.assign(
-    { objectives: 20, experience: 25, beneficiaries: 5, listItem: 3, actionActivity: 2, actionStrategy: 3, actionOutput: 2 },
+    { objectives: 20, experience: 25, beneficiaries: 5, listItem: 1, actionActivity: 2, actionStrategy: 3, actionOutput: 2 },
     QUALITY.MIN_WORDS || {}
   );
   const MIN_POINTS = Object.assign(
-    { keySkills: 2, practicalApplication: 2, expectedOutcomes: 2, actionPlan: 1 },
+    { keySkills: 1, practicalApplication: 1, expectedOutcomes: 1, actionPlan: 1 },
     QUALITY.MIN_POINTS || {}
   );
   const DRAFT_KEY = CFG.DRAFT_STORAGE_KEY || "training_report_draft_v4";
@@ -23,7 +23,6 @@
   const COMPRESS_IMAGES = CFG.COMPRESS_IMAGES !== false;
   const IMAGE_MAX_DIM = CFG.IMAGE_MAX_DIMENSION || 1600;
   const IMAGE_QUALITY = CFG.IMAGE_JPEG_QUALITY || 0.82;
-  const AI_REVIEW_ENABLED = CFG.AI_REVIEW_ENABLED !== false;
 
   const isConfigured =
     typeof CFG.APPS_SCRIPT_URL === "string" &&
@@ -66,7 +65,6 @@
   let restoring = false;
   let editingFromPreview = false;
   let clientKey = "";
-  const aiState = { key: "", result: null, seq: 0, pending: false };
 
   /* ==================== HELPERS ==================== */
   const $ = (id) => document.getElementById(id);
@@ -87,7 +85,7 @@
   }
 
   function formatDisplayDate(iso) {
-    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || "—";
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || "-";
     const [y, m, d] = iso.split("-");
     return `${d}/${m}/${y}`;
   }
@@ -145,10 +143,10 @@
     "sdf", "dfg", "ghj", "hjk", "jkl", "zxc", "xcv", "cvb", "vbn", "bnm", "qwe", "adf"
   ];
   const JUNK_MSG = {
-    placeholder: "केवल 'ok', 'test', 'ठीक है' जैसे शब्द मान्य नहीं हैं — कृपया अपने शब्दों में सार्थक विवरण लिखें",
-    gibberish: "यह टेक्स्ट बेतरतीब अक्षरों (जैसे 'asdf') जैसा लग रहा है — कृपया सार्थक विवरण लिखें",
-    repetition: "एक ही शब्द बार-बार दोहराया गया है — कृपया सार्थक विवरण लिखें",
-    copied: "यह प्रश्न/उदाहरण की कॉपी लग रहा है — कृपया अपने शब्दों में लिखें"
+    placeholder: "केवल 'ok', 'test', 'ठीक है' जैसे शब्द मान्य नहीं हैं। कृपया अपने शब्दों में सार्थक विवरण लिखें",
+    gibberish: "यह टेक्स्ट बेतरतीब अक्षरों (जैसे 'asdf') जैसा लग रहा है। कृपया सार्थक विवरण लिखें",
+    repetition: "एक ही शब्द बार-बार दोहराया गया है। कृपया सार्थक विवरण लिखें",
+    copied: "यह प्रश्न/उदाहरण की कॉपी लग रहा है। कृपया अपने शब्दों में लिखें"
   };
 
   function tokenize(text) {
@@ -237,17 +235,19 @@
     $("trainingType").value = TRAINING.trainingType || "";
 
     $("homeTrainingName").textContent = TRAINING.trainingName || "प्रशिक्षण कार्यक्रम";
-    $("homeInstitute").textContent = TRAINING.organizingInstitute || "—";
-    $("homeLocation").textContent = TRAINING.trainingLocation || "—";
+    $("homeInstitute").textContent = TRAINING.organizingInstitute || "-";
+    $("homeLocation").textContent = TRAINING.trainingLocation || "-";
     $("homeDuration").textContent = `${formatDisplayDate(TRAINING.startDate)} से ${formatDisplayDate(TRAINING.endDate)} तक`;
     const days = daysInclusive(TRAINING.startDate, TRAINING.endDate);
     $("homeDays").textContent = days ? `कुल ${days} दिन` : "";
-    $("homeType").textContent = TRAINING.trainingType || "—";
-    $("homeMinWords").textContent = MIN_TOTAL_WORDS;
+    $("homeType").textContent = TRAINING.trainingType || "-";
 
-    $("rule-keySkills").textContent = `कम से कम ${MIN_POINTS.keySkills} बिंदु भरें — प्रत्येक बिंदु में कम से कम ${MIN_WORDS.listItem} शब्द।`;
-    $("rule-practicalApplication").textContent = `कम से कम ${MIN_POINTS.practicalApplication} बिंदु भरें — प्रत्येक बिंदु में कम से कम ${MIN_WORDS.listItem} शब्द।`;
-    $("rule-expectedOutcomes").textContent = `कम से कम ${MIN_POINTS.expectedOutcomes} बिंदु भरें — प्रत्येक बिंदु में कम से कम ${MIN_WORDS.listItem} शब्द।`;
+    const pointsRule = (n) =>
+      (n <= 1 ? "कम से कम 1 बिंदु अनिवार्य है, बाकी बिंदु वैकल्पिक हैं" : `कम से कम ${n} बिंदु भरें`) +
+      (MIN_WORDS.listItem > 1 ? `, हर भरे गए बिंदु में कम से कम ${MIN_WORDS.listItem} शब्द।` : "।");
+    $("rule-keySkills").textContent = pointsRule(MIN_POINTS.keySkills);
+    $("rule-practicalApplication").textContent = pointsRule(MIN_POINTS.practicalApplication);
+    $("rule-expectedOutcomes").textContent = pointsRule(MIN_POINTS.expectedOutcomes);
 
     const subDate = $("submissionDate");
     subDate.max = getTodayISO();
@@ -269,9 +269,9 @@
 
   /* ==================== DYNAMIC LISTS ==================== */
   const LIST_PLACEHOLDERS = {
-    keySkillsList: (i) => `प्रमुख कौशल / नई अवधारणा — बिंदु ${i}`,
-    practicalList: (i) => `व्यावहारिक उपयोग — बिंदु ${i}`,
-    outcomesList: (i) => `अपेक्षित परिणाम एवं प्रभाव — बिंदु ${i}`
+    keySkillsList: (i) => `प्रमुख कौशल / नई अवधारणा: बिंदु ${i}`,
+    practicalList: (i) => `व्यावहारिक उपयोग: बिंदु ${i}`,
+    outcomesList: (i) => `अपेक्षित परिणाम एवं प्रभाव: बिंदु ${i}`
   };
 
   function createNumberedItem(containerId, value = "") {
@@ -510,36 +510,6 @@
     return counts;
   }
 
-  function findCrossSectionDuplicates(data) {
-    const entries = [];
-    const push = (section, text) => {
-      if (countWords(text) >= 4) entries.push({ section, phrase: normPhrase(text) });
-    };
-    push("objectives", data.objectives);
-    push("beneficiaries", $("beneficiaries").value);
-    push("experience", data.experience);
-    (data.keySkills || []).forEach((t) => push("keySkills", t));
-    (data.practicalApplication || []).forEach((t) => push("practicalApplication", t));
-    (data.expectedOutcomes || []).forEach((t) => push("expectedOutcomes", t));
-    (data.actionPlan || []).forEach((r) => {
-      push("actionPlan", r.activity);
-      push("actionPlan", r.strategy);
-      push("actionPlan", r.output);
-    });
-    const seen = new Map();
-    const dupSections = new Set();
-    entries.forEach((e) => {
-      if (seen.has(e.phrase) && seen.get(e.phrase) !== e.section) {
-        dupSections.add(seen.get(e.phrase));
-        dupSections.add(e.section);
-      } else if (!seen.has(e.phrase)) {
-        seen.set(e.phrase, e.section);
-      }
-    });
-    return Array.from(dupSections);
-  }
-
-  /* ==================== VALIDATION ==================== */
   function clearErrors() {
     hideError();
     document.querySelectorAll(".field-error").forEach((el) => (el.textContent = ""));
@@ -593,7 +563,7 @@
       if (a.junk) m = JUNK_MSG[a.reason];
       else if (phrase && phrase === normPhrase(inp.placeholder)) m = JUNK_MSG.copied;
       else if (a.words < MIN_WORDS.listItem) m = `कम से कम ${MIN_WORDS.listItem} शब्द लिखें`;
-      else if (seen.has(phrase)) m = `बिंदु ${seen.get(phrase)} जैसा ही है — अलग बिंदु लिखें`;
+      else if (seen.has(phrase)) m = `बिंदु ${seen.get(phrase)} जैसा ही है। अलग बिंदु लिखें`;
       else seen.set(phrase, idx);
       if (m) {
         inp.classList.add("invalid");
@@ -719,21 +689,12 @@
     const data = collectFormData(false);
     const counts = computeSectionWords(data);
     const errs = [];
-    if (counts.total < MIN_TOTAL_WORDS) {
+    if (MIN_TOTAL_WORDS > 0 && counts.total < MIN_TOTAL_WORDS) {
       errs.push({
         key: "totalWords",
         el: $("experience"),
         noMark: true,
-        msg: `पूरी रिपोर्ट में कम से कम ${MIN_TOTAL_WORDS} शब्द आवश्यक हैं — अभी ${counts.total} शब्द हैं। ${MIN_TOTAL_WORDS - counts.total} शब्द और जोड़ें (इसी भाग में या ऊपर दी गई सूची से किसी भी भाग में)।`
-      });
-    }
-    const dups = findCrossSectionDuplicates(data);
-    if (dups.length) {
-      errs.push({
-        key: "totalWords",
-        el: $("experience"),
-        noMark: true,
-        msg: `एक ही टेक्स्ट कई भागों में कॉपी किया गया है (${dups.map((s) => SECTION_LABEL[s]).join(", ")}) — हर भाग में अलग विवरण लिखें।`
+        msg: `पूरी रिपोर्ट में कम से कम ${MIN_TOTAL_WORDS} शब्द आवश्यक हैं। अभी ${counts.total} शब्द हैं। ${MIN_TOTAL_WORDS - counts.total} शब्द और जोड़ें, इस भाग में या पिछले किसी भी भाग में।`
       });
     }
     return errs;
@@ -766,7 +727,7 @@
         key: "participated",
         el: document.querySelector('input[name="participated"]'),
         noMark: true,
-        msg: v === NO ? "यह रिपोर्ट केवल प्रतिभागी अधिकारियों हेतु है।" : "कृपया चुनें — क्या आपने इस प्रशिक्षण में प्रतिभाग किया था?"
+        msg: v === NO ? "यह रिपोर्ट केवल प्रतिभागी अधिकारियों हेतु है।" : "कृपया चुनें: क्या आपने इस प्रशिक्षण में प्रतिभाग किया था?"
       }];
     },
     validateParticipant,
@@ -841,29 +802,8 @@
     const pill = $("wizardWordsLabel");
     pill.textContent = `कुल शब्द ${c.total} / ${MIN_TOTAL_WORDS}`;
     pill.classList.toggle("words-ok", c.total >= MIN_TOTAL_WORDS);
-    pill.classList.toggle("hidden", currentStep < 2);
+    pill.classList.toggle("hidden", currentStep < 2 || !MIN_TOTAL_WORDS);
 
-    const summary = renderWordsSummary(c);
-    $("wordsSummaryExperience").innerHTML = summary;
-    $("wordsSummaryFinal").innerHTML = summary;
-  }
-
-  function renderWordsSummary(c) {
-    const ok = c.total >= MIN_TOTAL_WORDS;
-    const pct = Math.min(100, Math.round((c.total / MIN_TOTAL_WORDS) * 100));
-    const rows = ["objectives", "keySkills", "practicalApplication", "actionPlan", "beneficiaries", "expectedOutcomes", "experience"]
-      .map(
-        (k) =>
-          `<button type="button" class="ws-row" data-jump="${SECTION_STEP[k]}"><span>${SECTION_LABEL[k]}</span><strong>${c[k]}</strong></button>`
-      )
-      .join("");
-    return `
-      <div class="ws-head ${ok ? "ok" : ""}">
-        <div><strong>पूरी रिपोर्ट: ${c.total} शब्द</strong> <span>(न्यूनतम ${MIN_TOTAL_WORDS})</span></div>
-        <div class="ws-status">${ok ? "✓ पर्याप्त" : `${MIN_TOTAL_WORDS - c.total} शब्द और चाहिए`}</div>
-      </div>
-      <div class="ws-bar"><div style="width:${pct}%"></div></div>
-      <div class="ws-grid">${rows}</div>`;
   }
 
   /* ==================== WIZARD NAVIGATION ==================== */
@@ -1249,7 +1189,7 @@
       };
       localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
     } catch (_) {
-      // storage full or blocked — ignore
+      // storage full or blocked - ignore
     }
   }
 
@@ -1327,8 +1267,6 @@
     lastSubmissionResult = null;
     editingFromPreview = false;
     clientKey = makeClientKey();
-    aiState.key = "";
-    aiState.result = null;
     showStep(0, { scroll: false });
     history.replaceState({ trStep: 0 }, "");
     restoring = false;
@@ -1349,14 +1287,14 @@
       .map((o) => `${data.trainingType === o ? "☑" : "☐"} ${o.split(" (")[0]}`)
       .join(" &nbsp;&nbsp; ");
     const renderList = (items) =>
-      items.length ? `<ol class="pv-list">${items.map((v) => `<li>${escapeHtml(v)}</li>`).join("")}</ol>` : "<p>—</p>";
+      items.length ? `<ol class="pv-list">${items.map((v) => `<li>${escapeHtml(v)}</li>`).join("")}</ol>` : "<p>-</p>";
     const actionRows = data.actionPlan.length
       ? data.actionPlan
           .map(
             (r, i) => `<tr><td style="text-align:center;">${i + 1}</td><td>${escapeHtml(r.activity)}</td><td>${escapeHtml(r.strategy)}</td><td>${escapeHtml(r.timeline)}</td><td>${escapeHtml(r.output)}</td></tr>`
           )
           .join("")
-      : `<tr><td colspan="5" style="text-align:center;">—</td></tr>`;
+      : `<tr><td colspan="5" style="text-align:center;">-</td></tr>`;
     const attachmentSummary = [
       `1. फोटोग्राफ (Photographs): ${filesState.photos.length} फ़ाइल(ें)`,
       `2. प्रशिक्षण प्रमाण-पत्र: ${filesState.certificate.length ? escapeHtml(filesState.certificate[0].name) : "संलग्न नहीं"}`,
@@ -1382,7 +1320,7 @@
         <tr><th>5. प्रतिभागी का नाम</th><td>${escapeHtml(data.participantName)}</td></tr>
         <tr><th>ईमेल आईडी / मोबाइल</th><td>${escapeHtml(data.participantEmail)} / ${escapeHtml(data.participantMobile)}</td></tr>
         <tr><th>6. पदनाम</th><td>${escapeHtml(data.designation)}</td></tr>
-        <tr><th>7. विभाग/कार्यालय</th><td>${data.departmentWing ? `<strong>${escapeHtml(data.departmentWing)}</strong> — ` : ""}${escapeHtml(data.department)}</td></tr>
+        <tr><th>7. विभाग/कार्यालय</th><td>${data.departmentWing ? `<strong>${escapeHtml(data.departmentWing)}</strong>, ` : ""}${escapeHtml(data.department)}</td></tr>
         <tr><th>8. प्रशिक्षण का प्रकार</th><td>${typeText}</td></tr>
       </table>
       <div class="pv-section"><div class="pv-heading">1. प्रशिक्षण का उद्देश्य (Objectives of the Training)</div><div class="pv-box">${escapeHtml(data.objectives)}</div></div>
@@ -1418,7 +1356,7 @@
   /* ==================== PREVIEW + AI REVIEW ==================== */
   function renderPreviewScreen(data) {
     const renderList = (items) =>
-      items.length ? `<ol class="pv-inline-list">${items.map((v) => `<li>${escapeHtml(v)}</li>`).join("")}</ol>` : "<p>—</p>";
+      items.length ? `<ol class="pv-inline-list">${items.map((v) => `<li>${escapeHtml(v)}</li>`).join("")}</ol>` : "<p>-</p>";
     const actionRows = data.actionPlan
       .map(
         (r, i) => `<tr><td class="c">${i + 1}</td><td>${escapeHtml(r.activity)}</td><td>${escapeHtml(r.strategy)}</td><td>${escapeHtml(r.timeline)}</td><td>${escapeHtml(r.output)}</td></tr>`
@@ -1435,13 +1373,13 @@
       ${head("प्रशिक्षण एवं प्रतिभागी विवरण", 1)}
       <table class="pv-inline-table kv">
         <tr><th>प्रशिक्षण का नाम</th><td>${escapeHtml(data.trainingName)}</td></tr>
-        <tr><th>आयोजक संस्थान / स्थान</th><td>${escapeHtml(data.organizingInstitute)} — ${escapeHtml(data.trainingLocation)}</td></tr>
+        <tr><th>आयोजक संस्थान / स्थान</th><td>${escapeHtml(data.organizingInstitute)} / ${escapeHtml(data.trainingLocation)}</td></tr>
         <tr><th>अवधि / प्रकार</th><td>${formatDisplayDate(data.startDate)} से ${formatDisplayDate(data.endDate)} तक · ${escapeHtml(data.trainingType)}</td></tr>
         <tr><th>प्रतिभाग की पुष्टि</th><td>${escapeHtml(data.participated)}</td></tr>
         <tr><th>प्रतिभागी का नाम</th><td>${escapeHtml(data.participantName)}</td></tr>
         <tr><th>ईमेल / मोबाइल</th><td>${escapeHtml(data.participantEmail)} · ${escapeHtml(data.participantMobile)}</td></tr>
         <tr><th>पदनाम</th><td>${escapeHtml(data.designation)}</td></tr>
-        <tr><th>संवर्ग / जनपद</th><td>${escapeHtml(data.departmentWing)} — ${escapeHtml(data.department)}</td></tr>
+        <tr><th>संवर्ग / जनपद</th><td>${escapeHtml(data.departmentWing)}, ${escapeHtml(data.department)}</td></tr>
       </table>
       ${head("1. प्रशिक्षण का उद्देश्य", 2)}
       <div class="pv-inline-box">${escapeHtml(data.objectives)}</div>
@@ -1469,66 +1407,24 @@
     `;
   }
 
-  function buildReviewFields(data) {
-    return {
-      trainingName: data.trainingName,
-      organizingInstitute: data.organizingInstitute,
-      trainingLocation: data.trainingLocation,
-      startDate: data.startDate,
-      endDate: data.endDate,
-      designation: data.designation,
-      objectives: data.objectives,
-      keySkills: data.keySkills,
-      practicalApplication: data.practicalApplication,
-      actionPlan: data.actionPlan.map((r) => ({
-        activity: r.activity,
-        strategy: r.strategy,
-        timelineFrom: r.timelineFrom,
-        timelineTo: r.timelineTo,
-        timeline: r.timeline,
-        output: r.output
-      })),
-      beneficiaries: data.beneficiaries,
-      expectedOutcomes: data.expectedOutcomes,
-      experience: data.experience
-    };
-  }
-
-  function renderQualityPanel(state, ai, totalWords) {
+  function renderFixPanel(ai) {
     const panel = $("qualityPanel");
-    const ruleLine = `<div class="qp-rule">✓ नियम-आधारित जाँच सफल — कुल ${totalWords} शब्द (न्यूनतम ${MIN_TOTAL_WORDS}), कोई "ok/test" जैसा उत्तर नहीं।</div>`;
-    if (state === "loading") {
-      panel.className = "quality-panel qp-loading";
-      panel.innerHTML = `${ruleLine}<div class="qp-ai"><span class="mini-spinner"></span> AI द्वारा रिपोर्ट की गुणवत्ता जाँची जा रही है... (10–20 सेकंड)</div>`;
-      return;
-    }
-    if (state !== "done" || !ai) {
-      panel.className = "quality-panel";
-      panel.innerHTML = ruleLine + (state === "unavailable" ? `<div class="qp-note">AI जाँच अभी उपलब्ध नहीं है — आप रिपोर्ट सबमिट कर सकते हैं।</div>` : "");
-      return;
-    }
-    const cls = ai.verdict === "pass" ? "qp-pass" : ai.verdict === "reject" ? "qp-reject" : "qp-improve";
-    const title =
-      ai.verdict === "pass"
-        ? "✓ AI जाँच: रिपोर्ट उपयुक्त है"
-        : ai.verdict === "reject"
-        ? "✕ AI जाँच: रिपोर्ट में सुधार आवश्यक है — सुधार के बाद ही सबमिट होगी"
-        : "! AI जाँच: रिपोर्ट को और बेहतर बनाया जा सकता है";
-    const issues = (ai.issues || [])
+    const all = (ai && ai.issues) || [];
+    const major = all.filter((it) => it.severity === "reject");
+    const list = (major.length ? major : all)
       .map(
         (it) =>
-          `<li class="${it.severity === "reject" ? "sev-reject" : ""}"><span class="qp-sec">${escapeHtml(SECTION_LABEL[it.section] || "")}</span> ${escapeHtml(it.message)} <button type="button" class="pv-edit-link" data-jump="${SECTION_STEP[it.section] || 2}">✎ सुधारें</button></li>`
+          `<li class="sev-reject"><span class="qp-sec">${escapeHtml(SECTION_LABEL[it.section] || "")}</span> ${escapeHtml(it.message)} <button type="button" class="pv-edit-link" data-jump="${SECTION_STEP[it.section] || 2}">✎ सुधारें</button></li>`
       )
       .join("");
-    panel.className = `quality-panel ${cls}`;
-    panel.innerHTML = `
-      ${ruleLine}
-      <div class="qp-ai">
-        <div class="qp-title">${title}${typeof ai.score === "number" ? ` <span class="qp-score">स्कोर ${ai.score}/10</span>` : ""}</div>
-        ${ai.summary ? `<div class="qp-summary">${escapeHtml(ai.summary)}</div>` : ""}
-        ${issues ? `<ul class="qp-issues">${issues}</ul>` : ""}
-        ${ai.verdict === "needs_improvement" ? `<div class="qp-note">आप सुझावों के अनुसार सुधार कर सकते हैं, या ऐसे ही सबमिट कर सकते हैं।</div>` : ""}
-      </div>`;
+    panel.className = "quality-panel qp-reject";
+    panel.innerHTML = `<div class="qp-ai"><div class="qp-title">रिपोर्ट के इन भागों में विवरण स्पष्ट नहीं है:</div>${list ? `<ul class="qp-issues">${list}</ul>` : ""}</div>`;
+  }
+
+  function clearFixPanel() {
+    const panel = $("qualityPanel");
+    panel.className = "quality-panel";
+    panel.innerHTML = "";
   }
 
   async function postToBackend(body, timeoutMs) {
@@ -1551,53 +1447,11 @@
       }
     } catch (err) {
       if (err && err.name === "AbortError") throw new Error("सर्वर से जवाब आने में बहुत समय लगा। इंटरनेट जाँचें और पुनः प्रयास करें।");
-      if (err instanceof TypeError) throw new Error("इंटरनेट कनेक्शन उपलब्ध नहीं है। नेटवर्क जाँचकर पुनः प्रयास करें — आपका ड्राफ्ट सुरक्षित है।");
+      if (err instanceof TypeError) throw new Error("इंटरनेट कनेक्शन उपलब्ध नहीं है। नेटवर्क जाँचकर पुनः प्रयास करें, आपका ड्राफ्ट सुरक्षित है।");
       throw err;
     } finally {
       if (timer) clearTimeout(timer);
     }
-  }
-
-  async function runAiReview(data) {
-    const totalWords = computeSectionWords(data).total;
-    const confirmBtn = $("btnConfirmSubmit");
-    if (!isConfigured || !AI_REVIEW_ENABLED) {
-      renderQualityPanel("skipped", null, totalWords);
-      confirmBtn.disabled = false;
-      return;
-    }
-    const fields = buildReviewFields(data);
-    const key = JSON.stringify(fields);
-    if (aiState.key === key && aiState.result) {
-      renderQualityPanel("done", aiState.result, totalWords);
-      confirmBtn.disabled = aiState.result.verdict === "reject";
-      return;
-    }
-    const seq = ++aiState.seq;
-    aiState.pending = true;
-    confirmBtn.disabled = true;
-    renderQualityPanel("loading", null, totalWords);
-    let state = "unavailable";
-    let ai = null;
-    try {
-      const res = await postToBackend(Object.assign({ action: "aiReview" }, fields), 60000);
-      if (res && res.status === "success" && res.ai && res.ai.available) {
-        state = "done";
-        ai = res.ai;
-      } else if (res && res.status === "success" && res.ai && res.ai.enabled === false) {
-        state = "skipped";
-      }
-    } catch (_) {
-      state = "unavailable";
-    }
-    if (seq !== aiState.seq) return; // a newer review started
-    aiState.pending = false;
-    if (state === "done") {
-      aiState.key = key;
-      aiState.result = ai;
-    }
-    renderQualityPanel(state, ai, totalWords);
-    confirmBtn.disabled = state === "done" && ai.verdict === "reject";
   }
 
   function handleShowPreview(opts = {}) {
@@ -1617,7 +1471,8 @@
     hideError();
     if (opts.push !== false) history.pushState({ trView: "preview" }, "");
     window.scrollTo({ top: 0, behavior: "smooth" });
-    runAiReview(data);
+    clearFixPanel();
+    $("btnConfirmSubmit").disabled = false;
   }
 
   function handleEditFromPreview() {
@@ -1655,10 +1510,8 @@
     try {
       const result = await postToBackend(payload, 330000);
       if (result && result.status === "quality_rejected") {
-        aiState.key = JSON.stringify(buildReviewFields(payload));
-        aiState.result = result.ai || null;
-        renderQualityPanel(result.ai ? "done" : "unavailable", result.ai, payload.totalWords);
-        showError(result.message || "AI जाँच में रिपोर्ट में सुधार आवश्यक पाया गया। ऊपर दिए गए सुझाव देखें।");
+        renderFixPanel(result.ai);
+        showError(result.message || "रिपोर्ट के कुछ भागों में स्पष्ट विवरण नहीं मिला। नीचे बताए भाग देखकर पुनः सबमिट करें।");
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
@@ -1672,12 +1525,12 @@
       renderSuccessScreen(payload, result);
       history.pushState({ trView: "success" }, "");
     } catch (err) {
-      showError("सबमिट विफल रहा: " + (err.message || err) + " आपका ड्राफ्ट सुरक्षित है — पुनः 'सबमिट' दबाएँ।");
+      showError("सबमिट विफल रहा: " + (err.message || err) + " आपका ड्राफ्ट सुरक्षित है। पुनः 'सबमिट' दबाएँ।");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setLoading(false);
       editBtn.disabled = false;
-      if (!submitted) confirmBtn.disabled = Boolean(aiState.result && aiState.result.verdict === "reject");
+      if (!submitted) confirmBtn.disabled = false;
     }
   }
 
@@ -1693,7 +1546,7 @@
     $("resultSummary").innerHTML = `
       <div><strong>प्रतिभागी का नाम</strong><span>${escapeHtml(data.participantName)}</span></div>
       <div><strong>पदनाम</strong><span>${escapeHtml(data.designation)}</span></div>
-      <div><strong>संवर्ग / जनपद</strong><span>${escapeHtml(data.departmentWing)} — ${escapeHtml(data.department)}</span></div>
+      <div><strong>संवर्ग / जनपद</strong><span>${escapeHtml(data.departmentWing)}, ${escapeHtml(data.department)}</span></div>
       <div><strong>प्रशिक्षण</strong><span>${escapeHtml(data.trainingName)}</span></div>
       <div><strong>प्रस्तुति तिथि</strong><span>${formatDisplayDate(data.submissionDate)}</span></div>
     `;
@@ -1728,7 +1581,7 @@
       startStep = draft.participated === YES ? Math.max(0, Math.min(10, draft.step)) : 0;
     }
     if (draft || fileCount) {
-      $("draftBannerText").textContent = `आपका पिछला ड्राफ्ट${draft && draft.savedAt ? ` (${formatSavedAt(draft.savedAt)})` : ""} वापस लाया गया है${fileCount ? ` — ${fileCount} संलग्न फ़ाइल(ें) सहित` : ""}। जहाँ छोड़ा था वहीं से आगे भरें।`;
+      $("draftBannerText").textContent = `आपका पिछला ड्राफ्ट${draft && draft.savedAt ? ` (${formatSavedAt(draft.savedAt)})` : ""} वापस लाया गया है${fileCount ? ` (${fileCount} संलग्न फ़ाइल(ें) सहित)` : ""}। जहाँ छोड़ा था वहीं से आगे भरें।`;
       $("draftBanner").classList.remove("hidden");
     }
 
