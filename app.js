@@ -27,6 +27,8 @@
 
   let lastSubmissionResult = null;
   let draftSaveTimer = null;
+  let currentStep = 0;
+  let totalSteps = 11;
 
   // Helpers
   const $ = (id) => document.getElementById(id);
@@ -460,6 +462,40 @@
     syncOtherVisibility();
   }
 
+  // Designation "Other" toggle + resolved value
+  function getResolvedDesignation() {
+    const sel = $("designation");
+    const val = (sel ? sel.value : "").trim();
+    if (val === "अन्य (Other)") {
+      return ($("designationOther")?.value || "").trim();
+    }
+    return val;
+  }
+
+  function bindDesignationOther() {
+    const sel = $("designation");
+    const wrap = $("designationOtherWrap");
+    const otherInput = $("designationOther");
+    if (!sel || !wrap) return;
+    function sync() {
+      const isOther = sel.value === "अन्य (Other)";
+      wrap.classList.toggle("hidden", !isOther);
+    }
+    sel.addEventListener("change", () => {
+      sync();
+      if (sel.value === "अन्य (Other)" && otherInput) otherInput.focus();
+      scheduleDraftSave();
+      updateProgress();
+    });
+    if (otherInput) {
+      otherInput.addEventListener("input", () => {
+        scheduleDraftSave();
+        updateProgress();
+      });
+    }
+    sync();
+  }
+
   // Gather full payload
   function collectFormData(includeFiles = true) {
     const typeEl = document.querySelector('input[name="trainingType"]:checked');
@@ -481,7 +517,8 @@
       startDate: $("startDate").value,
       endDate: $("endDate").value,
       participantName: $("participantName").value.trim(),
-      designation: $("designation").value.trim(),
+      designation: getResolvedDesignation(),
+      designationChoice: $("designation").value,
       departmentWing: wingEl ? wingEl.value : "",
       department: $("department").value.trim(),
       trainingType: typeEl ? typeEl.value : "",
@@ -533,6 +570,7 @@
         endDate: $("endDate").value,
         participantName: $("participantName").value,
         designation: $("designation").value,
+        designationOther: $("designationOther") ? $("designationOther").value : "",
         departmentWing: wingEl ? wingEl.value : "",
         department: $("department").value,
         trainingType: typeEl ? typeEl.value : "",
@@ -616,6 +654,12 @@
       $("endDate").value = draft.endDate || "";
       $("participantName").value = draft.participantName || "";
       $("designation").value = draft.designation || "";
+      if ($("designationOther")) {
+        $("designationOther").value = draft.designationOther || "";
+      }
+      if ($("designationOtherWrap")) {
+        $("designationOtherWrap").classList.toggle("hidden", $("designation").value !== "अन्य (Other)");
+      }
       if (draft.departmentWing) {
         const wingRadio = document.querySelector(`input[name="departmentWing"][value="${CSS.escape(draft.departmentWing)}"]`);
         if (wingRadio) wingRadio.checked = true;
@@ -684,6 +728,7 @@
     $("submissionDate").value = getTodayISO();
     populateDefaultLists(null);
     applyPrefilledDefaults(true);
+    if ($("designationOtherWrap")) $("designationOtherWrap").classList.add("hidden");
     if ($("beneficiaryOtherWrap")) $("beneficiaryOtherWrap").classList.add("hidden");
     filesState.photos = [];
     filesState.certificate = [];
@@ -696,41 +741,170 @@
     $("successCard").classList.add("hidden");
     if ($("previewScreen")) $("previewScreen").classList.add("hidden");
     $("trainingReportForm").classList.remove("hidden");
-    const sb = $("statusBar");
-    if (sb) sb.classList.remove("hidden");
+    showStep(0, false);
     lastSubmissionResult = null;
     updateProgress();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  // Progress bar (optional if status bar removed)
-  function updateProgress() {
-    const fill = $("progressFill");
-    const text = $("progressText");
-    if (!fill || !text) return;
+  // Multi-step wizard navigation
+  function getSteps() {
+    return Array.from(document.querySelectorAll(".wizard-step"));
+  }
+
+  function showStep(stepIndex, scrollTop = true) {
+    const steps = getSteps();
+    totalSteps = steps.length;
+    if (stepIndex < 0) stepIndex = 0;
+    if (stepIndex >= totalSteps) stepIndex = totalSteps - 1;
+    currentStep = stepIndex;
+    hideError();
+
+    steps.forEach((sec, idx) => {
+      sec.classList.toggle("hidden", idx !== currentStep);
+    });
+
+    const prevBtn = $("btnPrevStep");
+    const nextBtn = $("btnNextStep");
+    const footer = $("wizardFooter");
+    if (footer) footer.classList.remove("hidden");
+
+    if (prevBtn) {
+      prevBtn.classList.toggle("btn-invisible", currentStep === 0);
+    }
+    if (nextBtn) {
+      if (currentStep === totalSteps - 1) {
+        nextBtn.textContent = "प्रिव्यू देखें (Preview) →";
+      } else {
+        nextBtn.textContent = "आगे बढ़ें (Next) →";
+      }
+    }
+
+    updateProgress();
+    if (scrollTop) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  function validateStep(stepIndex) {
+    hideError();
+    document.querySelectorAll(".invalid").forEach((el) => el.classList.remove("invalid"));
     const data = collectFormData(false);
-    const checks = [
-      Boolean(data.trainingName),
-      Boolean(data.organizingInstitute),
-      Boolean(data.trainingLocation),
-      Boolean(data.startDate && data.endDate),
-      Boolean(data.participantName),
-      Boolean(data.designation),
-      Boolean(data.departmentWing && data.department),
-      Boolean(data.trainingType),
-      Boolean(data.objectives),
-      data.keySkills.length > 0,
-      data.practicalApplication.length > 0,
-      data.actionPlan.length > 0,
-      Boolean(data.beneficiaries),
-      data.expectedOutcomes.length > 0,
-      Boolean(data.experience),
-      Boolean(data.submissionDate && data.signatureName && data.declarationAccepted)
-    ];
-    const done = checks.filter(Boolean).length;
-    const pct = Math.round((done / checks.length) * 100);
+    const errors = [];
+    let firstInvalid = null;
+
+    if (stepIndex === 0) {
+      // Pre-filled programme details — always valid if populated
+      if (!data.trainingName || !data.organizingInstitute || !data.startDate || !data.endDate) {
+        errors.push("कार्यक्रम का विवरण उपलब्ध नहीं है");
+      }
+    } else if (stepIndex === 1) {
+      if (!data.participantName) {
+        $("participantName").classList.add("invalid");
+        errors.push("5. प्रतिभागी का नाम");
+        if (!firstInvalid) firstInvalid = $("participantName");
+      }
+      if (!data.designationChoice) {
+        $("designation").classList.add("invalid");
+        errors.push("6. पदनाम");
+        if (!firstInvalid) firstInvalid = $("designation");
+      } else if (data.designationChoice === "अन्य (Other)" && !data.designation) {
+        $("designationOther").classList.add("invalid");
+        errors.push("6. अन्य पदनाम लिखें");
+        if (!firstInvalid) firstInvalid = $("designationOther");
+      }
+      if (!data.departmentWing) {
+        errors.push("7. शिक्षा संवर्ग (बेसिक / माध्यमिक)");
+      }
+      if (!data.department) {
+        $("department").classList.add("invalid");
+        errors.push("7. जनपद (District)");
+        if (!firstInvalid) firstInvalid = $("department");
+      }
+    } else if (stepIndex === 2) {
+      if (!data.objectives) {
+        $("objectives").classList.add("invalid");
+        errors.push("1. प्रशिक्षण का उद्देश्य");
+        firstInvalid = $("objectives");
+      }
+    } else if (stepIndex === 3) {
+      if (!data.keySkills.length) {
+        errors.push("2. प्रमुख कौशल (कम से कम 1 बिंदु भरें)");
+        firstInvalid = $("keySkillsList").querySelector("input");
+      }
+    } else if (stepIndex === 4) {
+      if (!data.practicalApplication.length) {
+        errors.push("3. व्यावहारिक उपयोग (कम से कम 1 बिंदु भरें)");
+        firstInvalid = $("practicalList").querySelector("input");
+      }
+    } else if (stepIndex === 5) {
+      if (!data.actionPlan.length) {
+        errors.push("4. कार्ययोजना एवं रणनीति (कम से कम 1 पंक्ति भरें)");
+        firstInvalid = $("actionPlanBody").querySelector("textarea");
+      } else {
+        data.actionPlan.forEach((r, i) => {
+          if (r.timelineFrom && r.timelineTo && r.timelineTo < r.timelineFrom) {
+            errors.push(`पंक्ति ${i + 1}: समाप्ति तिथि, प्रारंभ तिथि से पहले नहीं हो सकती`);
+          }
+        });
+      }
+    } else if (stepIndex === 6) {
+      if (!data.beneficiaries) {
+        $("beneficiaries").classList.add("invalid");
+        errors.push("5. संभावित लाभार्थी (कम से कम 1 विकल्प चुनें या विवरण लिखें)");
+        firstInvalid = $("beneficiaries");
+      }
+    } else if (stepIndex === 7) {
+      if (!data.expectedOutcomes.length) {
+        errors.push("6. अपेक्षित परिणाम एवं प्रभाव (कम से कम 1 बिंदु भरें)");
+        firstInvalid = $("outcomesList").querySelector("input");
+      }
+    } else if (stepIndex === 8) {
+      if (!data.experience) {
+        $("experience").classList.add("invalid");
+        errors.push("7. प्रशिक्षण के अनुभव एवं सुझाव");
+        firstInvalid = $("experience");
+      }
+    } else if (stepIndex === 9) {
+      // Section 8 uploads are optional
+      return true;
+    } else if (stepIndex === 10) {
+      if (!data.submissionDate) {
+        $("submissionDate").classList.add("invalid");
+        errors.push("रिपोर्ट प्रस्तुत करने की तिथि");
+        if (!firstInvalid) firstInvalid = $("submissionDate");
+      }
+      if (!data.signatureName) {
+        $("signatureName").classList.add("invalid");
+        errors.push("प्रतिभागी के हस्ताक्षर (पूरा नाम)");
+        if (!firstInvalid) firstInvalid = $("signatureName");
+      }
+      if (!data.declarationAccepted) {
+        errors.push("घोषणा चेकबॉक्स स्वीकार करें");
+        if (!firstInvalid) firstInvalid = $("declarationCheck");
+      }
+    }
+
+    if (errors.length) {
+      showError("आगे बढ़ने से पहले कृपया भरें: " + errors.join(", ") + "।");
+      if (firstInvalid) firstInvalid.focus({ preventScroll: false });
+      return false;
+    }
+    return true;
+  }
+
+  // Bottom progress slider updater
+  function updateProgress() {
+    const label = $("wizardStepLabel");
+    const pctLabel = $("wizardPercentLabel");
+    const fill = $("wizardSliderFill");
+    const bar = $("wizardProgressBar");
+    if (!fill) return;
+    const pct = Math.round(((currentStep + 1) / totalSteps) * 100);
     fill.style.width = `${pct}%`;
-    text.textContent = `${pct}% पूर्ण`;
+    if (bar) bar.setAttribute("aria-valuenow", String(pct));
+    if (label) label.textContent = `भाग ${currentStep + 1} / ${totalSteps}`;
+    if (pctLabel) pctLabel.textContent = `${pct}% पूर्ण`;
   }
 
   // Validation
@@ -747,8 +921,7 @@
       { id: "startDate", label: "प्रारंभ तिथि" },
       { id: "endDate", label: "समाप्ति तिथि" },
       { id: "participantName", label: "प्रतिभागी का नाम" },
-      { id: "designation", label: "पदनाम" },
-      { id: "department", label: "विभाग/कार्यालय" },
+      { id: "department", label: "जनपद (District)" },
       { id: "objectives", label: "1. प्रशिक्षण का उद्देश्य" },
       { id: "beneficiaries", label: "5. संभावित लाभार्थी" },
       { id: "experience", label: "7. प्रशिक्षण के अनुभव एवं सुझाव" },
@@ -772,6 +945,14 @@
       if (!firstInvalidEl) firstInvalidEl = $("endDate");
     }
 
+    if (!data.designation) {
+      if (data.designationChoice === "अन्य (Other)") {
+        $("designationOther").classList.add("invalid");
+      } else {
+        $("designation").classList.add("invalid");
+      }
+      errors.push("पदनाम");
+    }
     if (!data.departmentWing) {
       errors.push("7. शिक्षा संवर्ग (बेसिक / माध्यमिक)");
     }
@@ -978,7 +1159,7 @@
     ];
 
     $("previewBody").innerHTML = `
-      <div class="pv-inline-heading">सामान्य विवरण (General Information)</div>
+      <div class="pv-inline-heading">कार्यक्रम एवं प्रतिभागी विवरण (General Information) <button type="button" class="pv-edit-link" data-jump="1">✎ बदलें</button></div>
       <table class="pv-inline-table">
         <tr><th style="width:38%;">1. प्रशिक्षण का नाम</th><td>${escapeHtml(data.trainingName)}</td></tr>
         <tr><th>2. आयोजक संस्थान</th><td>${escapeHtml(data.organizingInstitute)}</td></tr>
@@ -990,16 +1171,16 @@
         <tr><th>8. प्रशिक्षण का प्रकार</th><td>${escapeHtml(data.trainingType)}</td></tr>
       </table>
 
-      <div class="pv-inline-heading">1. प्रशिक्षण का उद्देश्य (Objectives)</div>
+      <div class="pv-inline-heading">1. प्रशिक्षण का उद्देश्य (Objectives) <button type="button" class="pv-edit-link" data-jump="2">✎ बदलें</button></div>
       <div class="pv-inline-box">${escapeHtml(data.objectives)}</div>
 
-      <div class="pv-inline-heading">2. अर्जित प्रमुख कौशल (Key Skills)</div>
+      <div class="pv-inline-heading">2. अर्जित प्रमुख कौशल (Key Skills) <button type="button" class="pv-edit-link" data-jump="3">✎ बदलें</button></div>
       ${renderList(data.keySkills)}
 
-      <div class="pv-inline-heading">3. व्यावहारिक उपयोग (Practical Application)</div>
+      <div class="pv-inline-heading">3. व्यावहारिक उपयोग (Practical Application) <button type="button" class="pv-edit-link" data-jump="4">✎ बदलें</button></div>
       ${renderList(data.practicalApplication)}
 
-      <div class="pv-inline-heading">4. कार्ययोजना एवं रणनीति (Action Plan &amp; Strategy)</div>
+      <div class="pv-inline-heading">4. कार्ययोजना एवं रणनीति (Action Plan &amp; Strategy) <button type="button" class="pv-edit-link" data-jump="5">✎ बदलें</button></div>
       <div class="table-wrap">
         <table class="pv-inline-table" style="margin-bottom:0;min-width:600px;">
           <thead>
@@ -1015,25 +1196,34 @@
         </table>
       </div>
 
-      <div class="pv-inline-heading">5. संभावित लाभार्थी (Target Beneficiaries)</div>
+      <div class="pv-inline-heading">5. संभावित लाभार्थी (Target Beneficiaries) <button type="button" class="pv-edit-link" data-jump="6">✎ बदलें</button></div>
       <div class="pv-inline-box">${escapeHtml(data.beneficiaries)}</div>
 
-      <div class="pv-inline-heading">6. अपेक्षित परिणाम एवं प्रभाव (Expected Outcomes)</div>
+      <div class="pv-inline-heading">6. अपेक्षित परिणाम एवं प्रभाव (Expected Outcomes) <button type="button" class="pv-edit-link" data-jump="7">✎ बदलें</button></div>
       ${renderList(data.expectedOutcomes)}
 
-      <div class="pv-inline-heading">7. अनुभव एवं सुझाव (Experience &amp; Suggestions)</div>
+      <div class="pv-inline-heading">7. अनुभव एवं सुझाव (Experience &amp; Suggestions) <button type="button" class="pv-edit-link" data-jump="8">✎ बदलें</button></div>
       <div class="pv-inline-box">${escapeHtml(data.experience)}</div>
 
-      <div class="pv-inline-heading">8. संलग्नक एवं फोटोग्राफ</div>
+      <div class="pv-inline-heading">8. संलग्नक एवं फोटोग्राफ <button type="button" class="pv-edit-link" data-jump="9">✎ बदलें</button></div>
       <ul class="pv-inline-list">${attachLines.map((l) => `<li>${l}</li>`).join("")}</ul>
 
-      <div class="pv-inline-heading">घोषणा एवं प्रस्तुति</div>
+      <div class="pv-inline-heading">घोषणा एवं प्रस्तुति <button type="button" class="pv-edit-link" data-jump="10">✎ बदलें</button></div>
       <div class="pv-inline-box"><strong>प्रस्तुति तिथि:</strong> ${formatDisplayDate(data.submissionDate)} &nbsp;&nbsp;|&nbsp;&nbsp; <strong>डिजिटल हस्ताक्षर:</strong> ${escapeHtml(data.signatureName)}</div>
     `;
+
+    $("previewBody").querySelectorAll(".pv-edit-link").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = parseInt(btn.getAttribute("data-jump"), 10);
+        $("previewScreen").classList.add("hidden");
+        $("trainingReportForm").classList.remove("hidden");
+        showStep(isNaN(target) ? 1 : target);
+      });
+    });
   }
 
   function handleShowPreview(e) {
-    e.preventDefault();
+    if (e) e.preventDefault();
     if (!validateForm()) return;
     const data = collectFormData(false);
     renderPreviewScreen(data);
@@ -1046,7 +1236,7 @@
   function handleEditFromPreview() {
     $("previewScreen").classList.add("hidden");
     $("trainingReportForm").classList.remove("hidden");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    showStep(1);
   }
 
   // Final Submit handler (called when user clicks "OK — Submit" on Preview screen)
@@ -1152,10 +1342,11 @@
   function init() {
     initBranding();
     loadDraft();
+    bindDesignationOther();
     bindUploadZones();
     bindBeneficiaryChips();
     updateTotalUploadInfo();
-    updateProgress();
+    showStep(0, false);
 
     // Auto-fill hint for signature name when participant name is entered
     $("participantName").addEventListener("blur", () => {
@@ -1198,6 +1389,26 @@
 
     $("btnEditFromPreview").addEventListener("click", handleEditFromPreview);
     $("btnConfirmSubmit").addEventListener("click", handleConfirmSubmit);
+
+    // Multi-step Next / Back buttons
+    $("btnPrevStep").addEventListener("click", () => {
+      if (currentStep > 0) showStep(currentStep - 1);
+    });
+    $("btnNextStep").addEventListener("click", () => {
+      if (!validateStep(currentStep)) return;
+      if (currentStep < totalSteps - 1) {
+        showStep(currentStep + 1);
+      } else {
+        handleShowPreview(null);
+      }
+    });
+
+    // Prevent Enter key in text inputs from accidentally submitting entire form
+    $("trainingReportForm").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.type !== "submit") {
+        e.preventDefault();
+      }
+    });
 
     const btnClearForm = $("btnClearForm");
     if (btnClearForm) {

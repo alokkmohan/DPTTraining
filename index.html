@@ -10,7 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=9" />
 </head>
 <body>
   <header class="site-header">
@@ -50,21 +50,19 @@
       <div id="errorBannerText"></div>
     </div>
 
-    <!-- Main Form -->
+    <!-- Main Form (Multi-Step Wizard) -->
     <form id="trainingReportForm" novalidate>
-      <!-- General Information -->
-      <section class="form-section" aria-labelledby="sec-general">
+      <!-- STEP 1: Home Page — Programme Details only -->
+      <section class="form-section wizard-step" data-step="0" data-step-title="कार्यक्रम का विवरण" aria-labelledby="sec-prog">
         <div class="section-header">
-          <div class="section-badge">0</div>
+          <div class="section-badge">i</div>
           <div>
-            <h2 id="sec-general">प्रशिक्षण संबंधी सामान्य विवरण (General Information)</h2>
-            <p>नीचे कार्यक्रम का विवरण पहले से भरा है। कृपया अपना नाम, पदनाम एवं विभाग/कार्यालय भरें।</p>
+            <h2 id="sec-prog">कार्यक्रम का विवरण (Programme Details)</h2>
+            <p>नीचे दिए गए प्रशिक्षण कार्यक्रम की रिपोर्ट प्रस्तुत करने हेतु <strong>"आगे बढ़ें (Next)"</strong> पर क्लिक करें।</p>
           </div>
         </div>
 
-        <!-- Pre-filled Training Details Boxed Block -->
-        <div class="prefilled-block" id="prefilledBlock">
-          <div class="prefilled-block-title">कार्यक्रम का विवरण (Programme Details)</div>
+        <div class="prefilled-block" id="prefilledBlock" style="margin-bottom: 0;">
           <div class="grid-2">
             <div class="field grid-full">
               <label for="trainingName">
@@ -77,15 +75,7 @@
               <label for="organizingInstitute">
                 <span class="field-num">2.</span> प्रशिक्षण आयोजित करने वाला संस्थान (Organizing Institute)
               </label>
-              <input type="text" id="organizingInstitute" name="organizingInstitute" list="instituteSuggestions" class="prefilled-locked" value="IIM Shillong" readonly required />
-              <datalist id="instituteSuggestions">
-                <option value="IIM Shillong"></option>
-                <option value="SCERT (राज्य शैक्षिक अनुसंधान एवं प्रशिक्षण परिषद)"></option>
-                <option value="SIEMAT (राज्य शैक्षिक प्रबंधन एवं प्रशिक्षण संस्थान)"></option>
-                <option value="NCERT (राष्ट्रीय शैक्षिक अनुसंधान एवं प्रशिक्षण परिषद)"></option>
-                <option value="NIEPA (राष्ट्रीय शैक्षिक योजना एवं प्रशासन संस्थान)"></option>
-                <option value="DIET (जिला शिक्षा एवं प्रशिक्षण संस्थान)"></option>
-              </datalist>
+              <input type="text" id="organizingInstitute" name="organizingInstitute" class="prefilled-locked" value="IIM Shillong" readonly required />
             </div>
 
             <div class="field">
@@ -133,36 +123,54 @@
             </div>
           </div>
         </div>
+      </section>
 
-        <div class="participant-block-title">प्रतिभागी का विवरण (Participant Details)</div>
+      <!-- STEP 2: Officer / Participant Details -->
+      <section class="form-section wizard-step hidden" data-step="1" data-step-title="अधिकारी का विवरण" aria-labelledby="sec-general">
+        <div class="section-header">
+          <div class="section-badge">0</div>
+          <div>
+            <h2 id="sec-general">अधिकारी / प्रतिभागी का विवरण (Participant Details)</h2>
+            <p>कृपया अपना नाम, पदनाम, शिक्षा संवर्ग एवं जनपद सही-सही चुनें।</p>
+          </div>
+        </div>
+
         <div class="grid-2">
-          <div class="field">
+          <div class="field grid-full">
             <label for="participantName">
               <span class="field-num">5.</span> प्रतिभागी का नाम (Participant Name)<span class="req">*</span>
             </label>
             <input type="text" id="participantName" name="participantName" required placeholder="अपना पूरा नाम लिखें" />
           </div>
 
-          <div class="field">
+          <div class="field grid-full">
             <label for="designation">
               <span class="field-num">6.</span> पदनाम (Designation)<span class="req">*</span>
             </label>
-            <input type="text" id="designation" name="designation" list="designationSuggestions" required placeholder="उदा. BSA, DIOS, BEO, प्राचार्य, प्रवक्ता, प्रधानाचार्य" />
-            <datalist id="designationSuggestions">
-              <option value="जिला बेसिक शिक्षा अधिकारी (BSA)"></option>
-              <option value="जिला विद्यालय निरीक्षक (DIOS)"></option>
-              <option value="प्राचार्य (DIET)"></option>
-              <option value="वरिष्ठ प्रवक्ता (DIET)"></option>
-              <option value="प्रवक्ता (DIET)"></option>
-              <option value="खंड शिक्षा अधिकारी (BEO)"></option>
-              <option value="जिला समन्वयक (DC)"></option>
-              <option value="एस.आर.जी. (SRG)"></option>
-              <option value="ए.आर.पी. (ARP)"></option>
-              <option value="प्रधानाचार्य (Principal)"></option>
-              <option value="प्रधानाध्यापक (Headmaster)"></option>
-              <option value="प्रवक्ता (Lecturer)"></option>
-              <option value="सहायक अध्यापक (Assistant Teacher)"></option>
-            </datalist>
+            <select id="designation" name="designation" required aria-label="पदनाम चुनें">
+              <option value="">-- पदनाम चुनें (Select Designation) --</option>
+              <option value="जिला बेसिक शिक्षा अधिकारी (BSA)">जिला बेसिक शिक्षा अधिकारी (BSA)</option>
+              <option value="जिला विद्यालय निरीक्षक (DIOS)">जिला विद्यालय निरीक्षक (DIOS)</option>
+              <option value="प्राचार्य (DIET)">प्राचार्य (DIET)</option>
+              <option value="वरिष्ठ प्रवक्ता (DIET)">वरिष्ठ प्रवक्ता (DIET)</option>
+              <option value="प्रवक्ता (DIET)">प्रवक्ता (DIET)</option>
+              <option value="खंड शिक्षा अधिकारी (BEO)">खंड शिक्षा अधिकारी (BEO)</option>
+              <option value="जिला समन्वयक (DC)">जिला समन्वयक (DC)</option>
+              <option value="एस.आर.जी. (SRG)">एस.आर.जी. (SRG)</option>
+              <option value="ए.आर.पी. (ARP)">ए.आर.पी. (ARP)</option>
+              <option value="प्रधानाचार्य (Principal)">प्रधानाचार्य (Principal)</option>
+              <option value="प्रधानाध्यापक (Headmaster)">प्रधानाध्यापक (Headmaster)</option>
+              <option value="प्रवक्ता (Lecturer)">प्रवक्ता (Lecturer)</option>
+              <option value="सहायक अध्यापक (Assistant Teacher)">सहायक अध्यापक (Assistant Teacher)</option>
+              <option value="अन्य (Other)">अन्य (Other)</option>
+            </select>
+          </div>
+
+          <div class="field grid-full hidden" id="designationOtherWrap">
+            <label for="designationOther">
+              अन्य पदनाम लिखें (Specify Designation)<span class="req">*</span>
+            </label>
+            <input type="text" id="designationOther" placeholder="अपना पदनाम यहाँ टाइप करें" />
           </div>
 
           <div class="field grid-full">
@@ -262,7 +270,7 @@
       </section>
 
       <!-- Section 1: Objectives -->
-      <section class="form-section" aria-labelledby="sec-1">
+      <section class="form-section wizard-step hidden" data-step="2" data-step-title="प्रशिक्षण का उद्देश्य" aria-labelledby="sec-1">
         <div class="section-header">
           <div class="section-badge">1</div>
           <div>
@@ -276,7 +284,7 @@
       </section>
 
       <!-- Section 2: Key Skills -->
-      <section class="form-section" aria-labelledby="sec-2">
+      <section class="form-section wizard-step hidden" data-step="3" data-step-title="प्रमुख कौशल" aria-labelledby="sec-2">
         <div class="section-header">
           <div class="section-badge">2</div>
           <div>
@@ -291,7 +299,7 @@
       </section>
 
       <!-- Section 3: Practical Application -->
-      <section class="form-section" aria-labelledby="sec-3">
+      <section class="form-section wizard-step hidden" data-step="4" data-step-title="व्यावहारिक उपयोग" aria-labelledby="sec-3">
         <div class="section-header">
           <div class="section-badge">3</div>
           <div>
@@ -306,7 +314,7 @@
       </section>
 
       <!-- Section 4: Action Plan and Strategy -->
-      <section class="form-section" aria-labelledby="sec-4">
+      <section class="form-section wizard-step hidden" data-step="5" data-step-title="कार्ययोजना एवं रणनीति" aria-labelledby="sec-4">
         <div class="section-header">
           <div class="section-badge">4</div>
           <div>
@@ -335,7 +343,7 @@
       </section>
 
       <!-- Section 5: Target Beneficiaries -->
-      <section class="form-section" aria-labelledby="sec-5">
+      <section class="form-section wizard-step hidden" data-step="6" data-step-title="संभावित लाभार्थी" aria-labelledby="sec-5">
         <div class="section-header">
           <div class="section-badge">5</div>
           <div>
@@ -363,7 +371,7 @@
       </section>
 
       <!-- Section 6: Expected Outcomes and Impact -->
-      <section class="form-section" aria-labelledby="sec-6">
+      <section class="form-section wizard-step hidden" data-step="7" data-step-title="अपेक्षित परिणाम" aria-labelledby="sec-6">
         <div class="section-header">
           <div class="section-badge">6</div>
           <div>
@@ -378,7 +386,7 @@
       </section>
 
       <!-- Section 7: Training Experience and Suggestions -->
-      <section class="form-section" aria-labelledby="sec-7">
+      <section class="form-section wizard-step hidden" data-step="8" data-step-title="अनुभव एवं सुझाव" aria-labelledby="sec-7">
         <div class="section-header">
           <div class="section-badge">7</div>
           <div>
@@ -392,7 +400,7 @@
       </section>
 
       <!-- Section 8: Supporting Documents and Photographs -->
-      <section class="form-section" aria-labelledby="sec-8">
+      <section class="form-section wizard-step hidden" data-step="9" data-step-title="संलग्नक एवं फोटोग्राफ" aria-labelledby="sec-8">
         <div class="section-header">
           <div class="section-badge">8</div>
           <div>
@@ -448,7 +456,7 @@
       </section>
 
       <!-- Submission Date & Digital Declaration Signature -->
-      <section class="form-section" aria-labelledby="sec-sign">
+      <section class="form-section wizard-step hidden" data-step="10" data-step-title="घोषणा एवं प्रस्तुति" aria-labelledby="sec-sign">
         <div class="section-header">
           <div class="section-badge">✓</div>
           <div>
@@ -483,12 +491,22 @@
         </div>
       </section>
 
-      <div class="submit-bar">
-        <div class="field-hint">
-          सभी <strong>*</strong> चिह्नित फ़ील्ड भरना अनिवार्य है। पहले अपनी रिपोर्ट का <strong>प्रिव्यू</strong> देखें, फिर <strong>OK</strong> करके सबमिट करें।
-        </div>
-        <div class="submit-bar-actions">
-          <button type="submit" class="btn btn-primary" id="btnSubmit">प्रिव्यू देखें एवं सबमिट करें (Preview &amp; Submit)</button>
+      <!-- Bottom Wizard Navigation + Progress Slider -->
+      <div class="wizard-footer" id="wizardFooter">
+        <div class="wizard-footer-inner">
+          <button type="button" class="btn btn-outline" id="btnPrevStep">← पीछे (Back)</button>
+
+          <div class="wizard-progress">
+            <div class="wizard-progress-meta">
+              <span id="wizardStepLabel">भाग 1 / 11</span>
+              <span id="wizardPercentLabel">9% पूर्ण</span>
+            </div>
+            <div class="wizard-slider-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="9" id="wizardProgressBar">
+              <div class="wizard-slider-fill" id="wizardSliderFill" style="width: 9%;"></div>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-primary" id="btnNextStep">आगे बढ़ें (Next) →</button>
         </div>
       </div>
     </form>
@@ -543,7 +561,7 @@
   <!-- Printable Official Format -->
   <div class="print-view" id="printView"></div>
 
-  <script src="config.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <script src="config.js?v=9"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

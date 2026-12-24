@@ -42,7 +42,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Header — sticky full-width navy bar with Samagra Shiksha logo flush to right corner, matching header height */
+/* Header — clean sticky navy bar with rounded Samagra Shiksha logo card on right */
 .site-header {
   position: sticky;
   top: 0;
@@ -50,25 +50,22 @@ body {
   width: 100%;
   background: linear-gradient(135deg, #14365d 0%, #1d4e89 100%);
   color: #fff;
-  padding: 0;
+  padding: 14px 16px;
   border-bottom: 4px solid #d49428;
-  box-shadow: 0 3px 12px rgba(20, 54, 93, 0.18);
+  box-shadow: 0 3px 12px rgba(20, 54, 93, 0.16);
 }
 
 .header-inner {
-  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   justify-content: space-between;
-  min-height: 92px;
+  gap: 20px;
 }
 
 .header-text {
   flex: 1;
-  padding: 18px 24px 18px max(24px, calc((100% - 960px) / 2 + 16px));
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
   text-align: left;
   min-width: 0;
 }
@@ -76,18 +73,19 @@ body {
 .header-logo-wrap {
   flex-shrink: 0;
   background: #ffffff;
-  padding: 10px 22px;
+  border-radius: 10px;
+  padding: 6px 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
   display: flex;
   align-items: center;
   justify-content: center;
-  border-left: 3px solid #d49428;
 }
 
 .header-logo {
   display: block;
-  height: 66px;
+  height: 52px;
   width: auto;
-  max-width: 210px;
+  max-width: 185px;
   object-fit: contain;
 }
 
@@ -1069,28 +1067,153 @@ textarea {
   display: none;
 }
 
+/* Bottom Wizard Navigation + Progress Slider */
+body {
+  padding-bottom: 84px;
+}
+
+.wizard-step {
+  animation: stepFadeIn 0.22s ease;
+}
+
+@keyframes stepFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.wizard-footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 16px rgba(20, 54, 93, 0.08);
+  padding: 12px 16px;
+}
+
+.wizard-footer-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 16px;
+}
+
+.wizard-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wizard-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.wizard-slider-track {
+  position: relative;
+  width: 100%;
+  height: 9px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.wizard-slider-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1d4e89 0%, #0f8a5f 100%);
+  transition: width 0.3s ease;
+}
+
+.btn-invisible {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.pv-edit-link {
+  float: right;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border: 1px solid #c6d8ec;
+  border-radius: 6px;
+  padding: 2px 9px;
+  cursor: pointer;
+}
+
+.pv-edit-link:hover {
+  background: #dbe8f7;
+}
+
 /* Responsive */
 @media (max-width: 700px) {
+  body {
+    padding-bottom: 112px;
+  }
+
+  .site-header {
+    padding: 10px 14px;
+  }
+
   .header-inner {
-    flex-direction: column-reverse;
-    min-height: auto;
+    gap: 12px;
   }
 
   .header-text {
-    padding: 14px 16px;
-    text-align: center;
+    text-align: left;
+  }
+
+  .site-header h1 {
+    font-size: 1.15rem;
+  }
+
+  .header-subtitle {
+    font-size: 0.78rem;
+    margin-top: 4px;
   }
 
   .header-logo-wrap {
-    width: 100%;
-    padding: 8px 16px;
-    border-left: none;
-    border-bottom: 2px solid #d49428;
+    padding: 5px 8px;
+    border-radius: 8px;
   }
 
   .header-logo {
-    height: 44px;
-    max-width: 170px;
+    height: 36px;
+    max-width: 115px;
+  }
+
+  .wizard-footer-inner {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .wizard-progress {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+
+  .wizard-footer-inner .btn {
+    width: 100%;
+    padding: 9px 10px;
+    font-size: 0.88rem;
   }
 
   .form-section {
@@ -1139,10 +1262,15 @@ textarea {
 
   .site-header,
   .status-bar,
+  .wizard-footer,
   .container,
   .site-footer,
   .overlay {
     display: none !important;
+  }
+
+  body {
+    padding-bottom: 0 !important;
   }
 
   .print-view {
