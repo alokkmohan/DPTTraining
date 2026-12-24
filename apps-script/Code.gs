@@ -296,6 +296,7 @@ function doPost(e) {
     if (action === "adminList") return jsonResponse_(handleAdminList_(data));
     if (action === "masterReport") return jsonResponse_(handleMasterReport_(data));
     if (action === "deleteMasterReport") return jsonResponse_(handleDeleteMasterReport_(data));
+    if (action === "downloadFile") return jsonResponse_(handleDownloadFile_(data));
     return jsonResponse_(handleSubmit_(data));
   } catch (err) {
     Logger.log("doPost Error: " + err + "\n" + (err.stack || ""));
@@ -1226,6 +1227,52 @@ function handleMasterReport_(data) {
 }
 
 /** Admin dashboard: remove one master report. Files are found from the sheet row, not from the request. */
+const DOCX_MIME_ = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+// Admin "Word" button. A Drive link clicked in a signed-in Chrome can open the
+// .docx in Google Docs, so the file is sent back here and the page saves it.
+// Only .docx files inside the reports root folder are served.
+function handleDownloadFile_(data) {
+  const session = verifyToken_(String(data.token || ""));
+  if (!session) {
+    return { status: "auth_error", message: "सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।" };
+  }
+  const fileId = String(data.fileId || "").trim();
+  const notFound = { status: "error", message: "Word फ़ाइल नहीं मिली।" };
+  if (!/^[\w-]{20,}$/.test(fileId)) return notFound;
+  let file;
+  try {
+    file = DriveApp.getFileById(fileId);
+  } catch (_) {
+    return notFound;
+  }
+  if (file.isTrashed() || file.getMimeType() !== DOCX_MIME_ || !isInsideFolder_(file, getOrCreateRootFolder_().getId(), 4)) {
+    return notFound;
+  }
+  return {
+    status: "success",
+    name: file.getName(),
+    mimeType: DOCX_MIME_,
+    base64: Utilities.base64Encode(file.getBlob().getBytes())
+  };
+}
+
+function isInsideFolder_(file, rootId, maxDepth) {
+  let level = [];
+  const first = file.getParents();
+  while (first.hasNext()) level.push(first.next());
+  for (let d = 0; d < maxDepth && level.length; d++) {
+    const nextLevel = [];
+    for (let i = 0; i < level.length; i++) {
+      if (level[i].getId() === rootId) return true;
+      const up = level[i].getParents();
+      while (up.hasNext()) nextLevel.push(up.next());
+    }
+    level = nextLevel;
+  }
+  return false;
+}
+
 function handleDeleteMasterReport_(data) {
   const session = verifyToken_(String(data.token || ""));
   if (!session) {

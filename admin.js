@@ -62,17 +62,60 @@
     return /^https:\/\/[^\s"'<>]+$/i.test(s) ? s : "";
   }
 
-  // Drive's view link opens a .docx in Google Docs; this one downloads the file.
-  function downloadUrl(u) {
-    const s = safeUrl(u);
-    const m = s.match(/^https:\/\/drive\.google\.com\/(?:file\/d\/([\w-]+)|open\?id=([\w-]+))/);
-    return m ? "https://drive.google.com/uc?export=download&id=" + (m[1] || m[2]) : s;
+  function driveFileId(u) {
+    const m = safeUrl(u).match(/^https:\/\/drive\.google\.com\/(?:file\/d\/([\w-]+)|open\?id=([\w-]+)|uc\?(?:[^#]*&)?id=([\w-]+))/);
+    return m ? m[1] || m[2] || m[3] : "";
   }
 
+  // Word button: a Drive link clicked in a signed-in Chrome can open the .docx
+  // in Google Docs, so the click fetches the file from the backend and saves it
+  // here (downloadDocx). The href is only a fallback.
   function wordLink(u, label, extraAttrs) {
-    const href = downloadUrl(u);
-    return href ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(href)}" download rel="noopener"${extraAttrs || ""}>${label}</a>` : "";
+    const href = safeUrl(u);
+    if (!href) return "";
+    const id = driveFileId(href);
+    const fallback = id ? "https://drive.google.com/uc?export=download&id=" + id : href;
+    return `<a class="btn btn-outline btn-sm" href="${escapeHtml(fallback)}" rel="noopener"${id ? ` data-docx-id="${escapeHtml(id)}"` : ""}${extraAttrs || ""}>${label}</a>`;
   }
+
+  async function downloadDocx(link) {
+    if (link.dataset.busy) return;
+    const s = getSession();
+    if (!s) return logout("कृपया पुनः लॉगिन करें।");
+    const label = link.textContent;
+    link.dataset.busy = "1";
+    link.textContent = "...";
+    showError("");
+    try {
+      const res = await post({ action: "downloadFile", token: s.token, fileId: link.dataset.docxId }, 60000);
+      if (res.status === "auth_error") return logout(res.message);
+      if (res.status !== "success" || !res.base64) throw new Error(res.message || "Word फ़ाइल डाउनलोड नहीं हो सकी।");
+      const bin = atob(res.base64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: res.mimeType || "application/octet-stream" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = res.name || "Training_Report.docx";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      link.textContent = label;
+      delete link.dataset.busy;
+    }
+  }
+
+  document.addEventListener("click", (e) => {
+    const link = e.target.closest && e.target.closest("a[data-docx-id]");
+    if (!link) return;
+    e.preventDefault();
+    e.stopPropagation();
+    downloadDocx(link);
+  });
 
   function showError(msg) {
     if (!msg) {
