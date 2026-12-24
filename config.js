@@ -26,7 +26,7 @@ window.TRAINING_REPORT_CONFIG = {
   IMAGE_MAX_DIMENSION: 1600,
   IMAGE_JPEG_QUALITY: 0.82,
 
-  // Prefilled training details (change here for future trainings; leave "" to keep blank)
+  // Training shown on the home page (change here for future trainings)
   DEFAULT_TRAINING: {
     trainingName: "Officers Orientation Programme",
     organizingInstitute: "IIM Shillong",
@@ -36,9 +36,33 @@ window.TRAINING_REPORT_CONFIG = {
     trainingType: "आवासीय (Residential)"
   },
 
-  // Set true to make prefilled training fields read-only so participants cannot accidentally alter them
-  LOCK_PREFILLED: true,
+  // Quality rules (keep the same numbers in apps-script/Code.gs -> CONFIG.QUALITY)
+  QUALITY: {
+    // Minimum words across all written sections together
+    MIN_TOTAL_WORDS: 180,
+    // Minimum words per field
+    MIN_WORDS: {
+      objectives: 20,
+      experience: 25,
+      beneficiaries: 5,
+      listItem: 3,
+      actionActivity: 2,
+      actionStrategy: 3,
+      actionOutput: 2
+    },
+    // Minimum number of filled points / rows
+    MIN_POINTS: {
+      keySkills: 2,
+      practicalApplication: 2,
+      expectedOutcomes: 2,
+      actionPlan: 1
+    }
+  },
 
-  // LocalStorage draft key
-  DRAFT_STORAGE_KEY: "training_report_draft_v3"
+  // AI quality review on the Preview screen (works once ANTHROPIC_API_KEY is set in Apps Script)
+  AI_REVIEW_ENABLED: true,
+
+  // Browser draft storage (text in localStorage, attachments in IndexedDB)
+  DRAFT_STORAGE_KEY: "training_report_draft_v4",
+  FILES_DB_NAME: "training_report_files_v1"
 };

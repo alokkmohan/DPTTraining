@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#14365d" />
+  <title>Admin Dashboard — प्रशिक्षण रिपोर्ट</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css?v=11" />
+</head>
+<body class="admin-page">
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="header-text">
+        <h1>प्रशिक्षण रिपोर्ट <span>— Admin Dashboard</span></h1>
+        <p class="header-subtitle">सभी अधिकारियों द्वारा भरी गई रिपोर्ट एक जगह — खोजें, फ़िल्टर करें और पूरी रिपोर्ट देखें।</p>
+      </div>
+      <div class="header-logo-wrap">
+        <img src="assets/samagra-shiksha-logo.jpg" alt="समग्र शिक्षा (Samagra Shiksha)" class="header-logo" height="66" />
+      </div>
+    </div>
+  </header>
+
+  <main class="container container-wide">
+    <div class="banner banner-error hidden" id="adminError" role="alert"></div>
+
+    <!-- Login -->
+    <section class="login-card" id="loginView">
+      <h2>Admin लॉगिन</h2>
+      <p>यह पेज केवल अधिकृत अधिकारियों के लिए है।</p>
+      <form class="login-form" id="loginForm" autocomplete="on">
+        <div class="field">
+          <label for="adminUser">यूज़रनेम (Username)</label>
+          <input type="text" id="adminUser" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="adminPass">पासवर्ड (Password)</label>
+          <input type="password" id="adminPass" autocomplete="current-password" required />
+        </div>
+        <div class="field-error" id="loginError"></div>
+        <button type="submit" class="btn btn-primary" id="btnLogin">लॉगिन करें</button>
+      </form>
+    </section>
+
+    <!-- Dashboard -->
+    <section class="hidden" id="dashView">
+      <div class="dash-toolbar">
+        <div>
+          <h2 id="dashTitle">प्राप्त रिपोर्ट</h2>
+          <p id="dashUpdated">—</p>
+        </div>
+        <div class="dash-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="btnRefresh">↻ रिफ्रेश</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnCsv">⬇ Excel/CSV डाउनलोड</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnLogout">लॉग आउट</button>
+        </div>
+      </div>
+
+      <div class="stat-grid" id="statGrid"></div>
+
+      <div class="dash-columns">
+        <div>
+          <div class="dash-panel">
+            <div class="filters-grid">
+              <div class="field">
+                <label for="fSearch">खोजें (नाम / ईमेल / मोबाइल / ID)</label>
+                <input type="search" id="fSearch" placeholder="जैसे: Sharma, 98xxxx, TR-2026..." />
+              </div>
+              <div class="field">
+                <label for="fWing">संवर्ग</label>
+                <select id="fWing">
+                  <option value="">सभी</option>
+                  <option value="Basic">बेसिक</option>
+                  <option value="Secondary">माध्यमिक</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="fDistrict">जनपद</label>
+                <select id="fDistrict"><option value="">सभी जनपद</option></select>
+              </div>
+              <div class="field">
+                <label for="fDesignation">पदनाम</label>
+                <select id="fDesignation"><option value="">सभी पदनाम</option></select>
+              </div>
+              <div class="field">
+                <label for="fAi">AI जाँच</label>
+                <select id="fAi">
+                  <option value="">सभी</option>
+                  <option value="pass">उपयुक्त</option>
+                  <option value="improve">सुधार योग्य</option>
+                  <option value="reject">अस्वीकृत</option>
+                  <option value="none">AI नहीं हुई</option>
+                </select>
+              </div>
+            </div>
+            <div class="filters-dates">
+              <div class="field">
+                <label for="fFrom">सबमिट तिथि से</label>
+                <input type="date" id="fFrom" />
+              </div>
+              <div class="field">
+                <label for="fTo">तक</label>
+                <input type="date" id="fTo" />
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnClearFilters">फ़िल्टर हटाएँ</button>
+            </div>
+          </div>
+
+          <div class="dash-panel">
+            <div class="result-count" id="resultCount"></div>
+            <div class="table-wrap" style="border: none">
+              <table class="dash-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>अधिकारी</th>
+                    <th>जनपद</th>
+                    <th>संवर्ग</th>
+                    <th>सबमिट समय</th>
+                    <th>शब्द</th>
+                    <th>AI जाँच</th>
+                    <th>PDF</th>
+                  </tr>
+                </thead>
+                <tbody id="resultBody"></tbody>
+              </table>
+            </div>
+            <div class="empty-state hidden" id="emptyState">कोई रिपोर्ट नहीं मिली।</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="dash-panel">
+            <h3 class="panel-title">जनपद-वार रिपोर्ट</h3>
+            <div id="districtBars"></div>
+          </div>
+          <div class="dash-panel">
+            <h3 class="panel-title">पदनाम-वार रिपोर्ट</h3>
+            <div id="designationBars"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Report detail -->
+  <div class="modal hidden" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailName">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="detailName">—</h3>
+          <p id="detailSub">—</p>
+        </div>
+        <button type="button" class="modal-close" id="btnCloseModal" aria-label="बंद करें">✕</button>
+      </div>
+      <div class="modal-body" id="detailBody"></div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="adminOverlay">
+    <div class="overlay-card">
+      <div class="spinner"></div>
+      <h3>डेटा लोड हो रहा है...</h3>
+      <p>कृपया प्रतीक्षा करें।</p>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <p>प्रशिक्षण प्रतिवेदन प्रणाली | Admin</p>
+  </footer>
+
+  <script src="config.js?v=11"></script>
+  <script src="admin.js?v=11"></script>
+</body>
+</html>

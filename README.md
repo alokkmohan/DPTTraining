@@ -2,19 +2,33 @@
 
 बेसिक एवं माध्यमिक शिक्षा (Basic & Secondary Education) के अधिकारियों द्वारा प्रशिक्षण उपरांत ऑनलाइन रिपोर्ट भरने के लिए **Google Workspace + Apps Script + GitHub Pages** पर आधारित complete system।
 
-यह पोर्टल आपकी मूल फ़ाइल [Training_Report_Format.docx](Training_Report_Format.docx) के सभी सेक्शन (General Information, Sections 1–8, Action Plan Table, Photographs/Certificate/Documents Upload, Date & Digital Declaration Signature) को हूबहू ऑनलाइन लाता है।
+यह पोर्टल मूल फ़ाइल [Training_Report_Format.docx](Training_Report_Format.docx) के सभी सेक्शन (General Information, Sections 1–8, Action Plan Table, Photographs/Certificate/Documents Upload, Date & Digital Declaration Signature) को ऑनलाइन लाता है।
+
+---
+
+## मुख्य सुविधाएँ
+
+- **होम पेज**: प्रशिक्षण की जानकारी (नाम, संस्थान, स्थान, अवधि, प्रकार) सुंदर कार्ड्स में; फिर प्रश्न — *"क्या आपने इस प्रशिक्षण में प्रतिभाग किया था?"* — "हाँ" चुनने पर ही फ़ॉर्म आगे बढ़ता है।
+- **11-step wizard**: हर step पर अनिवार्य (mandatory) फ़ील्ड की जाँच, फ़ील्ड के नीचे ही त्रुटि संदेश, नीचे progress bar।
+- **गुणवत्ता जाँच (नियम-आधारित)**: पूरी रिपोर्ट में कम से कम **180 शब्द**, हर भाग में न्यूनतम शब्द/बिंदु; "ok", "test", "ठीक है", "asdf", "aaafi aadfi" जैसे उत्तर, दोहराए शब्द, प्रश्न की कॉपी, और एक ही टेक्स्ट कई भागों में — सब रोके जाते हैं। यही नियम सर्वर (`Code.gs`) पर भी दोबारा चलते हैं।
+- **AI गुणवत्ता जाँच (Groq)**: Preview पर AI देखता है कि उत्तर सार्थक और प्रशिक्षण से संबंधित हैं या नहीं। *अस्वीकृत* → सुधार के बिना सबमिट नहीं; *सुधार योग्य* → सुझाव दिखते हैं, फिर भी सबमिट हो सकता है। AI उपलब्ध न हो तो नियम-आधारित जाँच से काम चलता रहता है।
+- **ड्राफ्ट कभी नहीं खोता**: टेक्स्ट, चुना हुआ step और संलग्न फ़ाइलें उसी डिवाइस में सेव रहती हैं — गलती से Back, Refresh या ब्राउज़र बंद होने पर भी वहीं से आगे भरें। मोबाइल/ब्राउज़र का Back बटन पिछले step पर ले जाता है।
+- **मोबाइल-फ्रेंडली**: छोटी स्क्रीन पर कार्ययोजना तालिका कार्ड्स में बदल जाती है, बटन बड़े और नीचे fixed।
+- **Admin Dashboard** (`admin.html`): लॉगिन करके सभी रिपोर्ट एक जगह — खोज, जनपद/संवर्ग/पदनाम/AI/तिथि फ़िल्टर, जनपद-वार गिनती, हर रिपोर्ट का पूरा विवरण (Word फ़ाइल या Sheet खोले बिना), PDF/Word/Drive लिंक और CSV डाउनलोड।
+- **डुप्लीकेट से बचाव**: नेटवर्क की वजह से दोबारा सबमिट होने पर भी एक ही entry बनती है।
 
 ---
 
 ## फ़ाइल स्ट्रक्चर
 
 ```text
-├── index.html                  # मुख्य ऑनलाइन फ़ॉर्म (Hindi + English)
-├── styles.css                  # Responsive UI + Official Print/PDF लेआउट
-├── config.js                   # Apps Script Web App URL और upload settings
-├── app.js                      # Draft autosave, validation, image compression, submit logic
+├── index.html                  # अधिकारियों का ऑनलाइन फ़ॉर्म (Hindi + English)
+├── admin.html / admin.js       # Admin Dashboard (लॉगिन, सूची, फ़िल्टर, विवरण, CSV)
+├── styles.css                  # Responsive UI + Admin + Official Print/PDF लेआउट
+├── config.js                   # Apps Script URL, प्रशिक्षण विवरण, upload और गुणवत्ता नियम
+├── app.js                      # Wizard, validation, ड्राफ्ट/फ़ाइल सेव, AI जाँच, submit
 ├── apps-script/
-│   ├── Code.gs                 # Google Sheets + Drive + Google Docs PDF Backend
+│   ├── Code.gs                 # Sheets + Drive + PDF/Word + Email + AI जाँच + Admin API
 │   └── appsscript.json         # Apps Script manifest (Asia/Kolkata, scopes)
 ├── Training_Report_Format.docx # मूल संदर्भ प्रारूप
 └── README.md                   # यह setup guide
@@ -24,78 +38,74 @@
 
 ## Pipeline कैसे काम करता है?
 
-1. **GitHub Pages** पर फ़ॉर्म एक clean public link के रूप में host होता है — अधिकारी मोबाइल या कंप्यूटर से बिना Google login के फ़ॉर्म भर सकते हैं।
-2. सबमिट करने पर फ़ोटो अपने आप browser में compress होकर **Google Apps Script Web App** को भेजे जाते हैं।
-3. **Google Apps Script** automatically:
-   - **Google Drive** में `Training_Reports_Submissions / YYYY-MM / Basic_या_Secondary_<नाम>_<ID>` फ़ोल्डर बनाता है।
-   - सभी फ़ोटोग्राफ़ (`01_Photographs`), प्रमाण-पत्र (`02_Certificate`) और दस्तावेज (`03_Documents`) सेव करता है।
-   - **Google Docs → PDF** के ज़रिए सही Hindi/Devanagari फ़ॉन्ट में official PDF रिपोर्ट तैयार करके Drive में सेव करता है।
-   - **Google Sheet** (`Responses` टैब) में पूरी entry और PDF/Drive/attachment links दर्ज करता है।
-4. अधिकारी को तुरंत confirmation screen पर **Submission ID**, **Official PDF link**, **Drive folder link**, और **Print / Save PDF** बटन मिलता है।
+1. **GitHub Pages** पर फ़ॉर्म public link के रूप में host होता है — अधिकारी बिना Google login के भर सकते हैं।
+2. Preview पर फ़ॉर्म `aiReview` request भेजता है; Apps Script Groq से जाँच करवाकर परिणाम दिखाता है (परिणाम 6 घंटे cache रहता है)।
+3. सबमिट करने पर Apps Script:
+   - नियम-आधारित और AI जाँच दोबारा करता है;
+   - **Google Drive** में `Training_Reports_Submissions / YYYY-MM / Basic_या_Secondary_<नाम>_<ID>` फ़ोल्डर बनाकर फ़ोटो, प्रमाण-पत्र और दस्तावेज सेव करता है;
+   - **Google Docs → PDF** (और Word .docx) रिपोर्ट बनाता है, PDF अधिकारी को ईमेल करता है;
+   - **Google Sheet** (`Responses`) में पूरी entry, शब्द संख्या, AI परिणाम/स्कोर/टिप्पणी और सभी links दर्ज करता है।
+4. Admin `admin.html` पर लॉगिन करके सब कुछ देख सकते हैं।
 
 ---
 
 ## Step-by-Step Deployment Guide
 
 ### Step 1: Google Sheet बनाएं
-1. [Google Sheets](https://sheets.google.com) खोलें और एक नई Blank Sheet बनाएं।
-2. उसका नाम रखें: `Training Report Submissions`
+1. [Google Sheets](https://sheets.google.com) खोलें और एक नई Blank Sheet बनाएं (नाम: `Training Report Submissions`)।
 
 ### Step 2: Google Apps Script जोड़ें
-1. उस Google Sheet में ऊपर मेन्यू से **Extensions → Apps Script** खोलें।
-2. डिफ़ॉल्ट `Code.gs` का सारा कोड हटाकर इस प्रोजेक्ट की [`apps-script/Code.gs`](apps-script/Code.gs) का पूरा कोड कॉपी-पेस्ट करें।
-3. बाएँ साइड में **Project Settings (⚙️)** पर जाएं और **"Show 'appsscript.json' manifest file in editor"** को ON करें।
-4. `appsscript.json` में [`apps-script/appsscript.json`](apps-script/appsscript.json) का कंटेंट पेस्ट करें और Save (`Ctrl + S`) करें।
-5. ऊपर function dropdown से **`setup`** चुनें और **Run** दबाएं।
-   - पहली बार permissions मांगने पर **Review Permissions → अपना Google Account चुनें → Advanced → Go to ... (unsafe) → Allow** करें।
-   - इससे Google Sheet में `Responses` टैब की headers अपने आप बन जाएंगी और Google Drive में `Training_Reports_Submissions` फ़ोल्डर बन जाएगा।
+1. Sheet में **Extensions → Apps Script** खोलें।
+2. `Code.gs` का सारा कोड हटाकर [`apps-script/Code.gs`](apps-script/Code.gs) का पूरा कोड पेस्ट करें।
+3. **Project Settings (⚙️)** → **"Show 'appsscript.json' manifest file in editor"** ON करें, और `appsscript.json` में [`apps-script/appsscript.json`](apps-script/appsscript.json) पेस्ट करके Save करें।
 
-### Step 3: Apps Script को Web App के रूप में Deploy करें
-1. ऊपर दाएँ कोने में **Deploy → New deployment** पर क्लिक करें।
-2. Gear icon (Select type) पर क्लिक करके **Web app** चुनें।
-3. ये settings रखें:
-   - **Description**: `Training Report v1`
-   - **Execute as**: `Me` (आपका Google Account)
-   - **Who has access**: `Anyone`
-4. **Deploy** दबाएं और मिला हुआ **Web app URL** (`https://script.google.com/macros/s/.../exec`) कॉपी कर लें।
+### Step 3: Script Properties (पासवर्ड और AI key) जोड़ें
+ये गोपनीय मान **कभी भी** `config.js` या GitHub में न डालें — GitHub repo public है।
 
-> **टिप:** अगर आपके Google Workspace (institutional) account में `Anyone` विकल्प बंद हो या Drive public link share करने पर रोक हो, तो `Code.gs` में `SHARE_PDF_WITH_LINK: false` कर दें (फ़िर भी admin को Sheet में सारे links दिखेंगे)।
+**Project Settings (⚙️) → Script Properties → Add script property**:
 
-### Step 4: `config.js` में URL डालें
-[`config.js`](config.js) खोलें और `APPS_SCRIPT_URL` में अपना deploy किया हुआ URL पेस्ट करें:
+| Property | मान | किस लिए |
+|---|---|---|
+| `ADMIN_USERNAME` | जैसे `admin` | Admin Dashboard लॉगिन |
+| `ADMIN_PASSWORD` | मज़बूत पासवर्ड (12+ अक्षर) | Admin Dashboard लॉगिन |
+| `GROQ_API_KEY` | [console.groq.com/keys](https://console.groq.com/keys) से बनी key | AI गुणवत्ता जाँच |
+| `GROQ_MODEL` | (वैकल्पिक) Groq model का नाम | डिफ़ॉल्ट model बदलने के लिए |
 
-```js
-APPS_SCRIPT_URL: "https://script.google.com/macros/s/YOUR_ACTUAL_DEPLOYMENT_ID/exec",
-```
+- पासवर्ड बदलते ही सभी पुराने admin सत्र अपने आप समाप्त हो जाते हैं।
+- 5 गलत लॉगिन प्रयासों के बाद 15 मिनट के लिए लॉगिन रुक जाता है।
+- `TOKEN_SECRET` property script खुद बनाता है — उसे न बदलें, न किसी से साझा करें।
 
-### Step 5: GitHub पर Push करें और GitHub Pages चालू करें
-1. GitHub पर एक नया **Public** repository बनाएं (जैसे `training-report-portal`)।
-2. इस फ़ोल्डर की फ़ाइलें push करें:
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial online training report portal"
-   git branch -M main
-   git remote add origin https://github.com/<your-username>/<repo-name>.git
-   git push -u origin main
-   ```
-3. GitHub Repository में **Settings → Pages** खोलें।
-4. **Source**: `Deploy from a branch`, Branch: `main`, Folder: `/ (root)` चुनकर **Save** दबाएं।
-5. 1–2 मिनट में आपका ऑनलाइन लिंक तैयार हो जाएगा:
-   ```
-   https://<your-username>.github.io/<repo-name>/
-   ```
+### Step 4: `setup` और `testAiReview` चलाएँ
+1. Function dropdown से **`setup`** चुनें → **Run**। पहली बार permissions मांगने पर **Review Permissions → Account → Advanced → Go to ... → Allow** करें।
+   - Sheet में `Responses` टैब की headers और Drive में `Training_Reports_Submissions` फ़ोल्डर बन जाएगा। पुरानी Sheet में नए कॉलम (मोबाइल, कुल शब्द, AI परिणाम...) अपने आप अंत में जुड़ जाते हैं।
+2. **`testAiReview`** चलाएँ — Execution log में `"verdict": "reject"` दिखे तो AI जाँच ठीक काम कर रही है।
+
+### Step 5: Web App Deploy करें
+- **पहली बार**: **Deploy → New deployment → Web app**; Execute as: `Me`; Who has access: `Anyone` → **Deploy** → मिला URL `config.js` के `APPS_SCRIPT_URL` में डालें।
+- **कोड बदलने के बाद (ज़रूरी)**: **Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy**। ऐसा न करने पर पुराना कोड ही चलता रहेगा। URL वही रहता है।
+- जाँच: Web App URL ब्राउज़र में खोलें — `"version": "2.0.0"` और `features.aiReview: true`, `features.adminLogin: true` दिखना चाहिए।
+
+> **टिप:** Workspace account में `Anyone` विकल्प बंद हो या Drive public link पर रोक हो, तो `Code.gs` में `SHARE_PDF_WITH_LINK: false` कर दें (admin को सारे links फिर भी दिखेंगे)।
+
+### Step 6: GitHub Pages
+1. फ़ाइलें `main` branch पर push करें; **Settings → Pages → Deploy from a branch → main → / (root)**।
+2. लिंक:
+   - अधिकारियों के लिए: `https://<username>.github.io/<repo>/`
+   - Admin के लिए: `https://<username>.github.io/<repo>/admin.html`
 
 ---
 
 ## बाद में बदलाव कैसे करें?
-- **फ़ॉर्म UI / प्रश्न / पदनाम बदलने के लिए**: `index.html`, `styles.css`, `app.js`, या `config.js` एडिट करके `git push` करें — GitHub Pages 1 मिनट में अपडेट हो जाएगा।
-- **Apps Script (`Code.gs`) बदलने के लिए**: कोड सेव करने के बाद **Deploy → Manage deployments → Pencil icon (Edit) → Version: New version → Deploy** करें (इससे URL वही रहेगा)।
+- **नई ट्रेनिंग के लिए**: `config.js` में `DEFAULT_TRAINING` (नाम, संस्थान, स्थान, तिथियाँ, प्रकार) बदलें। पुरानी ट्रेनिंग का ड्राफ्ट अपने आप नई ट्रेनिंग में नहीं आता।
+- **शब्द-सीमा / गुणवत्ता नियम**: `config.js` → `QUALITY` और `Code.gs` → `CONFIG.QUALITY` — **दोनों में एक जैसे** मान रखें।
+- **UI बदलाव** के बाद `index.html` / `admin.html` में `?v=11` को `?v=12` करें ताकि मोबाइल पर पुरानी cached फ़ाइलें न चलें।
+- **AI जाँच बंद करनी हो**: `Code.gs` में `AI_REVIEW_ENABLED: false` (या `config.js` में `AI_REVIEW_ENABLED: false`)। अस्वीकृत रिपोर्ट भी सबमिट होने देनी हो तो `AI_BLOCK_ON_REJECT: false`।
 
 ---
 
 ## सुरक्षा व सीमाएँ
-- प्रति फ़ाइल अधिकतम आकार: **5 MB** (बड़ी मोबाइल फ़ोटो अपने आप compress होकर छोटी हो जाती हैं)।
-- एक submission में कुल संलग्न फ़ाइल आकार: **15 MB**।
-- **Draft Auto-Save**: अगर अधिकारी फ़ॉर्म भरते समय पेज refresh या नेटवर्क बंद कर दें, तो लिखा हुआ टेक्स्ट उसी डिवाइस में safe रहता है।
-- **Concurrent Submissions**: `LockService` के कारण एक साथ कई अधिकारियों के सबमिट करने पर भी Google Sheet में कोई row overwrite नहीं होती।
+- प्रति फ़ाइल अधिकतम **5 MB**, एक submission में कुल **15 MB** (बड़ी फ़ोटो अपने आप compress होती हैं)।
+- Sheet में लिखते समय `=`, `+`, `-`, `@` से शुरू होने वाला टेक्स्ट सादा टेक्स्ट बनाकर लिखा जाता है (formula injection से बचाव)।
+- एक साथ कई अधिकारी सबमिट करें तो lock केवल फ़ोल्डर बनाने और Sheet में row जोड़ने के कुछ सेकंड के लिए लगता है।
+- AI API calls की सीमा: `AI_MAX_CALLS_PER_HOUR` (डिफ़ॉल्ट 300/घंटा)। सीमा पार होने पर AI जाँच छोड़कर नियम-आधारित जाँच से काम चलता है।
+- Admin Dashboard का सत्र 8 घंटे बाद या ब्राउज़र टैब बंद करने पर समाप्त होता है।
