@@ -142,21 +142,39 @@
     return Array.from($(containerId).querySelectorAll("input")).map((el) => el.value);
   }
 
-  // Dynamic Action Plan table rows
+  // Dynamic Action Plan table rows (with From / To calendar dates in Timeline)
   function addActionRow(data = {}) {
     const tbody = $("actionPlanBody");
     const idx = tbody.children.length + 1;
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td class="sno-cell">${idx}</td>
-      <td><textarea data-col="activity" placeholder="प्रस्तावित गतिविधि">${escapeHtml(data.activity || "")}</textarea></td>
-      <td><textarea data-col="strategy" placeholder="कार्यान्वयन की रणनीति">${escapeHtml(data.strategy || "")}</textarea></td>
-      <td><input type="text" data-col="timeline" placeholder="उदा. 1 माह / जून 2027" value="${escapeHtml(data.timeline || "")}" /></td>
-      <td><textarea data-col="output" placeholder="अपेक्षित आउटपुट">${escapeHtml(data.output || "")}</textarea></td>
+      <td><textarea data-col="activity" placeholder="प्रस्तावित गतिविधि"></textarea></td>
+      <td><textarea data-col="strategy" placeholder="कार्यान्वयन की रणनीति"></textarea></td>
+      <td>
+        <div class="timeline-range">
+          <label class="timeline-mini-label">से (From)
+            <input type="date" data-col="timelineFrom" aria-label="समय-सीमा प्रारंभ तिथि" />
+          </label>
+          <label class="timeline-mini-label">तक (To)
+            <input type="date" data-col="timelineTo" aria-label="समय-सीमा समाप्ति तिथि" />
+          </label>
+        </div>
+      </td>
+      <td><textarea data-col="output" placeholder="अपेक्षित आउटपुट"></textarea></td>
       <td class="act-cell"><button type="button" class="icon-btn" title="पंक्ति हटाएं" aria-label="पंक्ति हटाएं">&times;</button></td>
     `;
+    tr.querySelector('[data-col="activity"]').value = data.activity || "";
+    tr.querySelector('[data-col="strategy"]').value = data.strategy || "";
+    tr.querySelector('[data-col="timelineFrom"]').value = data.timelineFrom || "";
+    tr.querySelector('[data-col="timelineTo"]').value = data.timelineTo || "";
+    tr.querySelector('[data-col="output"]').value = data.output || "";
     tr.querySelectorAll("textarea, input").forEach((el) => {
       el.addEventListener("input", () => {
+        scheduleDraftSave();
+        updateProgress();
+      });
+      el.addEventListener("change", () => {
         scheduleDraftSave();
         updateProgress();
       });
@@ -180,15 +198,30 @@
     });
   }
 
+  function formatTimelineRange(from, to) {
+    if (from && to) return `${formatDisplayDate(from)} से ${formatDisplayDate(to)}`;
+    if (from) return `${formatDisplayDate(from)} से`;
+    if (to) return `${formatDisplayDate(to)} तक`;
+    return "";
+  }
+
   function getActionPlanValues(filterEmpty = true) {
-    const rows = Array.from($("actionPlanBody").children).map((tr) => ({
-      activity: tr.querySelector('[data-col="activity"]').value.trim(),
-      strategy: tr.querySelector('[data-col="strategy"]').value.trim(),
-      timeline: tr.querySelector('[data-col="timeline"]').value.trim(),
-      output: tr.querySelector('[data-col="output"]').value.trim()
-    }));
+    const rows = Array.from($("actionPlanBody").children).map((tr) => {
+      const timelineFrom = tr.querySelector('[data-col="timelineFrom"]').value;
+      const timelineTo = tr.querySelector('[data-col="timelineTo"]').value;
+      return {
+        activity: tr.querySelector('[data-col="activity"]').value.trim(),
+        strategy: tr.querySelector('[data-col="strategy"]').value.trim(),
+        timelineFrom,
+        timelineTo,
+        timeline: formatTimelineRange(timelineFrom, timelineTo),
+        output: tr.querySelector('[data-col="output"]').value.trim()
+      };
+    });
     if (!filterEmpty) return rows;
-    return rows.filter((r) => r.activity || r.strategy || r.timeline || r.output);
+    return rows.filter(
+      (r) => r.activity || r.strategy || r.timelineFrom || r.timelineTo || r.output
+    );
   }
 
   // Image compression + Base64 reading
@@ -386,8 +419,24 @@
   }
 
   function bindBeneficiaryChips() {
+    const otherChip = $("beneficiaryOtherChip");
+    const otherWrap = $("beneficiaryOtherWrap");
+    const otherInput = $("beneficiaryOtherText");
+
+    function syncOtherVisibility() {
+      if (!otherChip || !otherWrap) return;
+      otherWrap.classList.toggle("hidden", !otherChip.checked);
+    }
+
     $("beneficiaryChips").addEventListener("change", (e) => {
       if (e.target.tagName !== "INPUT") return;
+      syncOtherVisibility();
+      if (e.target === otherChip) {
+        if (otherChip.checked && otherInput) otherInput.focus();
+        scheduleDraftSave();
+        updateProgress();
+        return;
+      }
       const textarea = $("beneficiaries");
       const val = e.target.value;
       const current = textarea.value.trim();
@@ -401,12 +450,30 @@
       scheduleDraftSave();
       updateProgress();
     });
+
+    if (otherInput) {
+      otherInput.addEventListener("input", () => {
+        scheduleDraftSave();
+        updateProgress();
+      });
+    }
+    syncOtherVisibility();
   }
 
   // Gather full payload
   function collectFormData(includeFiles = true) {
     const typeEl = document.querySelector('input[name="trainingType"]:checked');
     const wingEl = document.querySelector('input[name="departmentWing"]:checked');
+    const otherChecked = $("beneficiaryOtherChip")?.checked;
+    const otherText = ($("beneficiaryOtherText")?.value || "").trim();
+    const baseBeneficiaries = $("beneficiaries").value.trim();
+    const beneficiariesCombined =
+      otherChecked && otherText
+        ? baseBeneficiaries
+          ? `${baseBeneficiaries}\nअन्य (Other): ${otherText}`
+          : `अन्य (Other): ${otherText}`
+        : baseBeneficiaries;
+
     const payload = {
       trainingName: $("trainingName").value.trim(),
       organizingInstitute: $("organizingInstitute").value.trim(),
@@ -423,7 +490,8 @@
       practicalApplication: getListValues("practicalList"),
       actionPlan: getActionPlanValues(true),
       beneficiaryTags: getSelectedBeneficiaryChips(),
-      beneficiaries: $("beneficiaries").value.trim(),
+      beneficiaryOther: otherText,
+      beneficiaries: beneficiariesCombined,
       expectedOutcomes: getListValues("outcomesList"),
       experience: $("experience").value.trim(),
       submissionDate: $("submissionDate").value,
@@ -473,6 +541,7 @@
         practicalApplication: getRawListValues("practicalList"),
         actionPlan: getActionPlanValues(false),
         beneficiaryTags: getSelectedBeneficiaryChips(),
+        beneficiaryOther: $("beneficiaryOtherText") ? $("beneficiaryOtherText").value : "",
         beneficiaries: $("beneficiaries").value,
         expectedOutcomes: getRawListValues("outcomesList"),
         experience: $("experience").value,
@@ -558,10 +627,16 @@
       }
       $("objectives").value = draft.objectives || "";
       $("beneficiaries").value = draft.beneficiaries || "";
+      if ($("beneficiaryOtherText")) {
+        $("beneficiaryOtherText").value = draft.beneficiaryOther || "";
+      }
       if (Array.isArray(draft.beneficiaryTags)) {
         $("beneficiaryChips").querySelectorAll("input").forEach((cb) => {
           cb.checked = draft.beneficiaryTags.includes(cb.value);
         });
+      }
+      if ($("beneficiaryOtherWrap") && $("beneficiaryOtherChip")) {
+        $("beneficiaryOtherWrap").classList.toggle("hidden", !$("beneficiaryOtherChip").checked);
       }
       $("experience").value = draft.experience || "";
       $("submissionDate").value = draft.submissionDate || getTodayISO();
@@ -581,25 +656,25 @@
     $("keySkillsList").innerHTML = "";
     const skills = draft && Array.isArray(draft.keySkills) && draft.keySkills.length
       ? draft.keySkills
-      : ["", "", "", "", ""];
+      : ["", "", ""];
     skills.forEach((v, i) => createNumberedItem("keySkillsList", i + 1, `प्रमुख कौशल / नई अवधारणा बिंदु ${i + 1}`, v));
 
     $("practicalList").innerHTML = "";
     const practicals = draft && Array.isArray(draft.practicalApplication) && draft.practicalApplication.length
       ? draft.practicalApplication
-      : ["", "", "", ""];
+      : ["", "", ""];
     practicals.forEach((v, i) => createNumberedItem("practicalList", i + 1, `व्यावहारिक उपयोग बिंदु ${i + 1}`, v));
 
     $("outcomesList").innerHTML = "";
     const outcomes = draft && Array.isArray(draft.expectedOutcomes) && draft.expectedOutcomes.length
       ? draft.expectedOutcomes
-      : ["", "", "", ""];
+      : ["", "", ""];
     outcomes.forEach((v, i) => createNumberedItem("outcomesList", i + 1, `अपेक्षित परिणाम एवं प्रभाव बिंदु ${i + 1}`, v));
 
     $("actionPlanBody").innerHTML = "";
     const rows = draft && Array.isArray(draft.actionPlan) && draft.actionPlan.length
       ? draft.actionPlan
-      : [{}, {}, {}, {}];
+      : [{}, {}, {}];
     rows.forEach((r) => addActionRow(r));
   }
 
@@ -609,6 +684,7 @@
     $("submissionDate").value = getTodayISO();
     populateDefaultLists(null);
     applyPrefilledDefaults(true);
+    if ($("beneficiaryOtherWrap")) $("beneficiaryOtherWrap").classList.add("hidden");
     filesState.photos = [];
     filesState.certificate = [];
     filesState.documents = [];
@@ -618,6 +694,7 @@
     hideError();
     document.querySelectorAll(".invalid").forEach((el) => el.classList.remove("invalid"));
     $("successCard").classList.add("hidden");
+    if ($("previewScreen")) $("previewScreen").classList.add("hidden");
     $("trainingReportForm").classList.remove("hidden");
     const sb = $("statusBar");
     if (sb) sb.classList.remove("hidden");
@@ -712,6 +789,13 @@
     if (!data.actionPlan.length) {
       errors.push("4. कार्ययोजना एवं रणनीति (कम से कम 1 पंक्ति)");
       if (!firstInvalidEl) firstInvalidEl = $("actionPlanBody").querySelector("textarea");
+    } else {
+      for (let i = 0; i < data.actionPlan.length; i++) {
+        const r = data.actionPlan[i];
+        if (r.timelineFrom && r.timelineTo && r.timelineTo < r.timelineFrom) {
+          errors.push(`4. कार्ययोजना पंक्ति ${i + 1}: समाप्ति तिथि, प्रारंभ तिथि से पहले नहीं हो सकती`);
+        }
+      }
     }
     if (!data.expectedOutcomes.length) {
       errors.push("6. अपेक्षित परिणाम एवं प्रभाव (कम से कम 1 बिंदु)");
@@ -865,22 +949,126 @@
     window.print();
   }
 
-  // Submit handler
-  async function handleSubmit(e) {
+  // Render in-page Preview before final Submit
+  function renderPreviewScreen(data) {
+    const renderList = (items) => {
+      if (!items.length) return "<p style='color:#666;'>—</p>";
+      return `<ol class="pv-inline-list">${items.map((v) => `<li>${escapeHtml(v)}</li>`).join("")}</ol>`;
+    };
+
+    const actionRows = data.actionPlan.length
+      ? data.actionPlan
+          .map(
+            (r, i) => `
+          <tr>
+            <td style="text-align:center;">${i + 1}</td>
+            <td>${escapeHtml(r.activity || "—")}</td>
+            <td>${escapeHtml(r.strategy || "—")}</td>
+            <td>${escapeHtml(r.timeline || "—")}</td>
+            <td>${escapeHtml(r.output || "—")}</td>
+          </tr>`
+          )
+          .join("")
+      : `<tr><td colspan="5" style="text-align:center;color:#666;">—</td></tr>`;
+
+    const attachLines = [
+      `<strong>1. फोटोग्राफ:</strong> ${filesState.photos.length} फ़ाइल(ें)${filesState.photos.length ? " (" + filesState.photos.map((f) => escapeHtml(f.name)).join(", ") + ")" : ""}`,
+      `<strong>2. प्रमाण-पत्र:</strong> ${filesState.certificate.length ? escapeHtml(filesState.certificate[0].name) : "संलग्न नहीं"}`,
+      `<strong>3. अन्य दस्तावेज:</strong> ${filesState.documents.length ? filesState.documents.map((f) => escapeHtml(f.name)).join(", ") : "संलग्न नहीं"}`
+    ];
+
+    $("previewBody").innerHTML = `
+      <div class="pv-inline-heading">सामान्य विवरण (General Information)</div>
+      <table class="pv-inline-table">
+        <tr><th style="width:38%;">1. प्रशिक्षण का नाम</th><td>${escapeHtml(data.trainingName)}</td></tr>
+        <tr><th>2. आयोजक संस्थान</th><td>${escapeHtml(data.organizingInstitute)}</td></tr>
+        <tr><th>3. प्रशिक्षण का स्थान</th><td>${escapeHtml(data.trainingLocation)}</td></tr>
+        <tr><th>4. प्रशिक्षण की अवधि</th><td>${formatDisplayDate(data.startDate)} से ${formatDisplayDate(data.endDate)} तक</td></tr>
+        <tr><th>5. प्रतिभागी का नाम</th><td>${escapeHtml(data.participantName)}</td></tr>
+        <tr><th>6. पदनाम</th><td>${escapeHtml(data.designation)}</td></tr>
+        <tr><th>7. विभाग/कार्यालय</th><td><strong>${escapeHtml(data.departmentWing)}</strong> — ${escapeHtml(data.department)}</td></tr>
+        <tr><th>8. प्रशिक्षण का प्रकार</th><td>${escapeHtml(data.trainingType)}</td></tr>
+      </table>
+
+      <div class="pv-inline-heading">1. प्रशिक्षण का उद्देश्य (Objectives)</div>
+      <div class="pv-inline-box">${escapeHtml(data.objectives)}</div>
+
+      <div class="pv-inline-heading">2. अर्जित प्रमुख कौशल (Key Skills)</div>
+      ${renderList(data.keySkills)}
+
+      <div class="pv-inline-heading">3. व्यावहारिक उपयोग (Practical Application)</div>
+      ${renderList(data.practicalApplication)}
+
+      <div class="pv-inline-heading">4. कार्ययोजना एवं रणनीति (Action Plan &amp; Strategy)</div>
+      <div class="table-wrap">
+        <table class="pv-inline-table" style="margin-bottom:0;min-width:600px;">
+          <thead>
+            <tr>
+              <th style="width:7%;text-align:center;">क्र.</th>
+              <th style="width:24%;">प्रस्तावित गतिविधि</th>
+              <th style="width:27%;">कार्यान्वयन की रणनीति</th>
+              <th style="width:18%;">समय-सीमा</th>
+              <th style="width:24%;">अपेक्षित आउटपुट</th>
+            </tr>
+          </thead>
+          <tbody>${actionRows}</tbody>
+        </table>
+      </div>
+
+      <div class="pv-inline-heading">5. संभावित लाभार्थी (Target Beneficiaries)</div>
+      <div class="pv-inline-box">${escapeHtml(data.beneficiaries)}</div>
+
+      <div class="pv-inline-heading">6. अपेक्षित परिणाम एवं प्रभाव (Expected Outcomes)</div>
+      ${renderList(data.expectedOutcomes)}
+
+      <div class="pv-inline-heading">7. अनुभव एवं सुझाव (Experience &amp; Suggestions)</div>
+      <div class="pv-inline-box">${escapeHtml(data.experience)}</div>
+
+      <div class="pv-inline-heading">8. संलग्नक एवं फोटोग्राफ</div>
+      <ul class="pv-inline-list">${attachLines.map((l) => `<li>${l}</li>`).join("")}</ul>
+
+      <div class="pv-inline-heading">घोषणा एवं प्रस्तुति</div>
+      <div class="pv-inline-box"><strong>प्रस्तुति तिथि:</strong> ${formatDisplayDate(data.submissionDate)} &nbsp;&nbsp;|&nbsp;&nbsp; <strong>डिजिटल हस्ताक्षर:</strong> ${escapeHtml(data.signatureName)}</div>
+    `;
+  }
+
+  function handleShowPreview(e) {
     e.preventDefault();
     if (!validateForm()) return;
+    const data = collectFormData(false);
+    renderPreviewScreen(data);
+    buildPrintView(data, null);
+    $("trainingReportForm").classList.add("hidden");
+    $("previewScreen").classList.remove("hidden");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleEditFromPreview() {
+    $("previewScreen").classList.add("hidden");
+    $("trainingReportForm").classList.remove("hidden");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // Final Submit handler (called when user clicks "OK — Submit" on Preview screen)
+  async function handleConfirmSubmit() {
+    if (!validateForm()) {
+      handleEditFromPreview();
+      return;
+    }
 
     const payload = collectFormData(true);
 
     if (!isConfigured) {
       showError(
-        "अभी config.js में आपका Google Apps Script Web App URL सेट नहीं है। कृपया README.md के अनुसार Apps Script deploy करके APPS_SCRIPT_URL अपडेट करें। तब तक आप 'प्रिंट / PDF प्रिव्यू' बटन से रिपोर्ट देख सकते हैं।"
+        "अभी config.js में आपका Google Apps Script Web App URL सेट नहीं है। कृपया README.md के अनुसार Apps Script deploy करके APPS_SCRIPT_URL अपडेट करें।"
       );
       return;
     }
 
-    const submitBtn = $("btnSubmit");
-    submitBtn.disabled = true;
+    const confirmBtn = $("btnConfirmSubmit");
+    const editBtn = $("btnEditFromPreview");
+    if (confirmBtn) confirmBtn.disabled = true;
+    if (editBtn) editBtn.disabled = true;
     const totalFiles =
       payload.files.photos.length +
       payload.files.certificate.length +
@@ -927,12 +1115,14 @@
       showError("सबमिट विफल रहा: " + (err.message || err));
     } finally {
       setLoading(false);
-      submitBtn.disabled = false;
+      if (confirmBtn) confirmBtn.disabled = false;
+      if (editBtn) editBtn.disabled = false;
     }
   }
 
   function renderSuccessScreen(data, result) {
     $("trainingReportForm").classList.add("hidden");
+    if ($("previewScreen")) $("previewScreen").classList.add("hidden");
     const sb = $("statusBar");
     if (sb) sb.classList.add("hidden");
     hideError();
@@ -1000,8 +1190,14 @@
 
     const btnPreviewDraft = $("btnPreviewDraft");
     if (btnPreviewDraft) btnPreviewDraft.addEventListener("click", printCurrentReport);
-    $("btnPrintPreview").addEventListener("click", printCurrentReport);
+    const btnPrintPreview = $("btnPrintPreview");
+    if (btnPrintPreview) btnPrintPreview.addEventListener("click", printCurrentReport);
+    const btnPrintFromPreview = $("btnPrintFromPreview");
+    if (btnPrintFromPreview) btnPrintFromPreview.addEventListener("click", printCurrentReport);
     $("btnPrintSuccess").addEventListener("click", printCurrentReport);
+
+    $("btnEditFromPreview").addEventListener("click", handleEditFromPreview);
+    $("btnConfirmSubmit").addEventListener("click", handleConfirmSubmit);
 
     const btnClearForm = $("btnClearForm");
     if (btnClearForm) {
@@ -1013,7 +1209,7 @@
     }
     $("btnSubmitAnother").addEventListener("click", resetAll);
 
-    $("trainingReportForm").addEventListener("submit", handleSubmit);
+    $("trainingReportForm").addEventListener("submit", handleShowPreview);
   }
 
   document.addEventListener("DOMContentLoaded", init);

@@ -40,5 +40,5 @@ window.TRAINING_REPORT_CONFIG = {
   LOCK_PREFILLED: true,
 
   // LocalStorage draft key
-  DRAFT_STORAGE_KEY: "training_report_draft_v2"
+  DRAFT_STORAGE_KEY: "training_report_draft_v3"
 };

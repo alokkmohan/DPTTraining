@@ -10,7 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <header class="site-header">
@@ -321,7 +321,7 @@
                 <th style="width: 48px; text-align: center;">क्र.<br />सं.</th>
                 <th>प्रस्तावित गतिविधि<small>(Proposed Activity)</small></th>
                 <th>कार्यान्वयन की रणनीति<small>(Implementation Strategy)</small></th>
-                <th style="width: 150px;">समय-सीमा<small>(Timeline)</small></th>
+                <th style="width: 178px;">समय-सीमा<small>(Timeline: से – तक)</small></th>
                 <th>अपेक्षित आउटपुट<small>(Expected Output)</small></th>
                 <th style="width: 44px;"></th>
               </tr>
@@ -350,9 +350,15 @@
           <label class="chip"><input type="checkbox" value="विद्यालय" /> <span>विद्यालय</span></label>
           <label class="chip"><input type="checkbox" value="विभागीय अधिकारी" /> <span>विभागीय अधिकारी</span></label>
           <label class="chip"><input type="checkbox" value="समुदाय / अभिभावक" /> <span>समुदाय / अभिभावक</span></label>
+          <label class="chip"><input type="checkbox" value="अन्य (Other)" id="beneficiaryOtherChip" /> <span>अन्य (Other)</span></label>
+        </div>
+        <div class="field hidden" id="beneficiaryOtherWrap" style="margin-bottom: 10px;">
+          <label for="beneficiaryOtherText" style="font-size: 0.85rem;">अन्य लाभार्थी (कृपया उल्लेख करें)</label>
+          <input type="text" id="beneficiaryOtherText" placeholder="अन्य लाभार्थियों का नाम / श्रेणी लिखें" />
         </div>
         <div class="field">
-          <textarea id="beneficiaries" name="beneficiaries" required rows="3" placeholder="संभावित लाभार्थियों एवं उनसे संबंधित विवरण लिखें..."></textarea>
+          <label for="beneficiaries" style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">विवरण (Details)</label>
+          <textarea id="beneficiaries" name="beneficiaries" required rows="3" placeholder="संभावित लाभार्थियों एवं उनसे संबंधित विवरण यहाँ लिखें..."></textarea>
         </div>
       </section>
 
@@ -479,14 +485,29 @@
 
       <div class="submit-bar">
         <div class="field-hint">
-          सभी <strong>*</strong> चिह्नित फ़ील्ड भरना अनिवार्य है। सबमिट होते ही PDF रिपोर्ट और संलग्नक सुरक्षित रूप से Google Drive में सेव होंगे।
+          सभी <strong>*</strong> चिह्नित फ़ील्ड भरना अनिवार्य है। पहले अपनी रिपोर्ट का <strong>प्रिव्यू</strong> देखें, फिर <strong>OK</strong> करके सबमिट करें।
         </div>
         <div class="submit-bar-actions">
-          <button type="button" class="btn btn-outline" id="btnPrintPreview">प्रिंट / PDF प्रिव्यू</button>
-          <button type="submit" class="btn btn-primary" id="btnSubmit">रिपोर्ट सबमिट करें (Submit Report)</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmit">प्रिव्यू देखें एवं सबमिट करें (Preview &amp; Submit)</button>
         </div>
       </div>
     </form>
+
+    <!-- In-Page Preview Screen (OK / Update before final Submit) -->
+    <section class="preview-screen hidden" id="previewScreen" aria-live="polite">
+      <div class="preview-banner">
+        <div>
+          <h2>कृपया अपनी रिपोर्ट की जाँच करें (Preview Report)</h2>
+          <p>यदि सभी विवरण सही हैं तो <strong>"OK — सबमिट करें"</strong> दबाएं, अन्यथा <strong>"अपडेट करें"</strong> से बदलाव करें।</p>
+        </div>
+      </div>
+      <div class="preview-body" id="previewBody"></div>
+      <div class="preview-actions">
+        <button type="button" class="btn btn-outline" id="btnEditFromPreview">✎ अपडेट करें (Update)</button>
+        <button type="button" class="btn btn-ghost" id="btnPrintFromPreview">प्रिंट प्रिव्यू</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmSubmit">✓ OK — रिपोर्ट सबमिट करें (Submit)</button>
+      </div>
+    </section>
 
     <!-- Confirmation Screen -->
     <section class="success-card hidden" id="successCard" aria-live="polite">
@@ -522,7 +543,7 @@
   <!-- Printable Official Format -->
   <div class="print-view" id="printView"></div>
 
-  <script src="config.js?v=7"></script>
-  <script src="app.js?v=7"></script>
+  <script src="config.js?v=8"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

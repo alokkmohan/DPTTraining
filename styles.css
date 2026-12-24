@@ -586,9 +586,135 @@ textarea {
   padding: 8px;
 }
 
-.action-table input[type="text"] {
+.action-table input[type="text"],
+.action-table input[type="date"] {
+  font-size: 0.85rem;
+  padding: 7px 6px;
+}
+
+.timeline-range {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.timeline-mini-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* Preview Screen (OK / Update before final submit) */
+.preview-screen {
+  background: var(--surface);
+  border: 1.5px solid #bfd2e8;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.preview-banner {
+  background: var(--primary-soft);
+  border-bottom: 1px solid #c6d8ec;
+  padding: 16px 22px;
+}
+
+.preview-banner h2 {
+  margin: 0;
+  font-size: 1.12rem;
+  color: var(--primary);
+}
+
+.preview-banner p {
+  margin: 4px 0 0;
   font-size: 0.88rem;
-  padding: 8px;
+  color: var(--text-muted);
+}
+
+.preview-body {
+  padding: 20px 24px;
+}
+
+.pv-inline-heading {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--primary);
+  margin: 18px 0 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #edf1f6;
+}
+
+.pv-inline-heading:first-child {
+  margin-top: 0;
+}
+
+.pv-inline-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 8px;
+  font-size: 0.9rem;
+}
+
+.pv-inline-table th,
+.pv-inline-table td {
+  border: 1px solid var(--border);
+  padding: 8px 10px;
+  vertical-align: top;
+  text-align: left;
+}
+
+.pv-inline-table th {
+  background: var(--surface-muted);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.pv-inline-box {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  font-size: 0.92rem;
+}
+
+.pv-inline-list {
+  margin: 4px 0 6px 20px;
+  padding: 0;
+  font-size: 0.92rem;
+}
+
+.pv-inline-list li {
+  margin-bottom: 4px;
+}
+
+.preview-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 16px 22px;
+  background: var(--surface-muted);
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 700px) {
+  .preview-body {
+    padding: 14px;
+  }
+
+  .preview-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .preview-actions .btn {
+    width: 100%;
+  }
 }
 
 /* Upload zones */
