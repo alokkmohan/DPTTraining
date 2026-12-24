@@ -329,15 +329,12 @@
           <label class="timeline-mini-label">से (From)
             <input type="date" data-col="timelineFrom" aria-label="समय-सीमा प्रारंभ तिथि" />
           </label>
-          <label class="timeline-mini-label">तक (To)
-            <input type="date" data-col="timelineTo" aria-label="समय-सीमा समाप्ति तिथि" />
-          </label>
         </div>
       </td>
       <td data-label="अपेक्षित आउटपुट (Output)"><textarea data-col="output" placeholder="अपेक्षित आउटपुट"></textarea></td>
       <td class="act-cell"><button type="button" class="icon-btn" title="पंक्ति हटाएं" aria-label="पंक्ति हटाएं">&times;</button></td>
     `;
-    ["activity", "strategy", "timelineFrom", "timelineTo", "output"].forEach((col) => {
+    ["activity", "strategy", "timelineFrom", "output"].forEach((col) => {
       tr.querySelector(`[data-col="${col}"]`).value = data[col] || "";
     });
     if (TRAINING.startDate) {
@@ -355,29 +352,24 @@
     tbody.appendChild(tr);
   }
 
-  function formatTimelineRange(from, to) {
-    if (from && to) return `${formatDisplayDate(from)} से ${formatDisplayDate(to)}`;
-    if (from) return `${formatDisplayDate(from)} से`;
-    if (to) return `${formatDisplayDate(to)} तक`;
-    return "";
+  function formatTimeline(from) {
+    return from ? `${formatDisplayDate(from)} से` : "";
   }
 
   function getActionPlanValues(filterEmpty = true) {
     const rows = Array.from($("actionPlanBody").children).map((tr) => {
       const v = (c) => tr.querySelector(`[data-col="${c}"]`).value;
       const timelineFrom = v("timelineFrom");
-      const timelineTo = v("timelineTo");
       return {
         activity: v("activity").trim(),
         strategy: v("strategy").trim(),
         timelineFrom,
-        timelineTo,
-        timeline: formatTimelineRange(timelineFrom, timelineTo),
+        timeline: formatTimeline(timelineFrom),
         output: v("output").trim()
       };
     });
     if (!filterEmpty) return rows;
-    return rows.filter((r) => r.activity || r.strategy || r.timelineFrom || r.timelineTo || r.output);
+    return rows.filter((r) => r.activity || r.strategy || r.timelineFrom || r.output);
   }
 
   function populateDefaultLists(draft) {
@@ -605,8 +597,8 @@
     let complete = 0;
     rows.forEach((tr, i) => {
       const f = (c) => tr.querySelector(`[data-col="${c}"]`);
-      const act = f("activity"), str = f("strategy"), from = f("timelineFrom"), to = f("timelineTo"), out = f("output");
-      if (![act, str, from, to, out].some((e) => e.value.trim())) return;
+      const act = f("activity"), str = f("strategy"), from = f("timelineFrom"), out = f("output");
+      if (![act, str, from, out].some((e) => e.value.trim())) return;
       const rowMsgs = [];
       const mark = (el) => {
         el.classList.add("invalid");
@@ -632,15 +624,7 @@
       checkText(str, MIN_WORDS.actionStrategy, "रणनीति");
       if (!from.value) {
         mark(from);
-        rowMsgs.push("प्रारंभ तिथि (से)");
-      }
-      if (!to.value) {
-        mark(to);
-        rowMsgs.push("समाप्ति तिथि (तक)");
-      }
-      if (from.value && to.value && to.value < from.value) {
-        mark(to);
-        rowMsgs.push("'तक' तिथि 'से' तिथि से पहले नहीं हो सकती");
+        rowMsgs.push("समय-सीमा की तिथि (से) चुनें");
       }
       if (from.value && TRAINING.startDate && from.value < TRAINING.startDate) {
         mark(from);

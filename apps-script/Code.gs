@@ -254,7 +254,7 @@ function testAiReview() {
     objectives: "ok test",
     keySkills: ["ok", "test"],
     practicalApplication: ["asdf"],
-    actionPlan: [{ activity: "test", strategy: "test", timeline: "01/01/2027 से 31/01/2027", output: "ok" }],
+    actionPlan: [{ activity: "test", strategy: "test", timeline: "01/01/2027 से", output: "ok" }],
     beneficiaries: "ok",
     expectedOutcomes: ["ok"],
     experience: "ok ok ok"
@@ -343,7 +343,7 @@ function handleSubmit_(data) {
     });
 
     const wing = String(data.departmentWing || "");
-    const wingShort = wing.indexOf("माध्यमिक") !== -1 ? "Secondary" : wing.indexOf("बेसिक") !== -1 ? "Basic" : "Dept";
+    const wingShort = wing.indexOf("माध्यमिक") !== -1 ? "Secondary" : wing.indexOf("बेसिक") !== -1 ? "Basic" : wing.indexOf("अन्य") !== -1 ? "Other" : "Dept";
     const safeName = sanitizeName_(data.participantName || "Officer").slice(0, 32);
     const submissionFolder = monthFolder.createFolder(wingShort + "_" + safeName + "_" + submissionId);
 
@@ -554,7 +554,7 @@ function validateQuality_(d) {
       const a = analyzeText_(v);
       if (!v || a.junk || a.words < pair[1]) ok = false;
     });
-    if (!r.timelineFrom || !r.timelineTo || r.timelineTo < r.timelineFrom) ok = false;
+    if (!r.timelineFrom) ok = false;
     if (ok) complete++;
     else problems.push("4. कार्ययोजना पंक्ति " + (i + 1) + ": अधूरी या अमान्य");
   });
