@@ -28,7 +28,10 @@ const CONFIG = {
   // Leave empty "" to auto-create ROOT_FOLDER_NAME in My Drive.
   ROOT_FOLDER_ID: "",
 
-  // Set true if you want to keep the editable Google Doc alongside the PDF
+  // Generate and save editable Microsoft Word (.docx) file in Drive
+  SAVE_WORD_FILE: true,
+
+  // Set true if you want to keep the editable Google Doc alongside the PDF & Word file
   KEEP_GOOGLE_DOC: false,
 
   // Make generated PDF & submission folder viewable by anyone with the link
@@ -66,7 +69,8 @@ const SHEET_HEADERS = [
   "अन्य दस्तावेज लिंक",
   "आधिकारिक PDF रिपोर्ट",
   "Drive फ़ोल्डर लिंक",
-  "Raw JSON Backup"
+  "Raw JSON Backup",
+  "Word फ़ाइल (.docx)"
 ];
 
 /**
@@ -148,7 +152,14 @@ function doPost(e) {
       try {
         pdfResult.pdfFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
       } catch (shareErr) {
-        Logger.log("Sharing skipped (domain policy may restrict public links): " + shareErr);
+        Logger.log("PDF sharing skipped (domain policy may restrict public links): " + shareErr);
+      }
+      if (pdfResult.docxFile) {
+        try {
+          pdfResult.docxFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+        } catch (docxShareErr) {
+          Logger.log("DOCX sharing skipped (domain policy may restrict public links): " + docxShareErr);
+        }
       }
     }
 
@@ -184,7 +195,8 @@ function doPost(e) {
       formatFileLinks_(docResults),
       pdfResult.pdfUrl,
       submissionFolder.getUrl(),
-      JSON.stringify(backupCopy).slice(0, 45000)
+      JSON.stringify(backupCopy).slice(0, 45000),
+      pdfResult.docxUrl || ""
     ];
 
     sheet.appendRow(row);
@@ -193,6 +205,7 @@ function doPost(e) {
       status: "success",
       submissionId: submissionId,
       pdfUrl: pdfResult.pdfUrl,
+      docxUrl: pdfResult.docxUrl || "",
       folderUrl: submissionFolder.getUrl(),
       photosUploaded: photoResults.length,
       certificateUploaded: certResults.length,
@@ -275,8 +288,23 @@ function getOrCreateSheet_() {
     sheet.getRange(1, 1, 1, SHEET_HEADERS.length).createFilter();
 
     // Helpful default column widths
-    const widths = [150, 145, 115, 220, 180, 140, 105, 105, 170, 160, 155, 200, 150, 260, 260, 260, 320, 220, 260, 260, 160, 200, 180, 200, 210, 210, 180];
+    const widths = [150, 145, 115, 220, 180, 140, 105, 105, 170, 160, 155, 200, 150, 260, 260, 260, 320, 220, 260, 260, 160, 200, 180, 200, 210, 210, 180, 210];
     widths.forEach((w, idx) => sheet.setColumnWidth(idx + 1, w));
+  } else if (sheet.getLastColumn() < SHEET_HEADERS.length) {
+    // Safely append any newly added trailing headers to an existing sheet
+    const startCol = sheet.getLastColumn() + 1;
+    const missing = SHEET_HEADERS.slice(startCol - 1);
+    const range = sheet.getRange(1, startCol, 1, missing.length);
+    range
+      .setValues([missing])
+      .setBackground("#14365d")
+      .setFontColor("#ffffff")
+      .setFontWeight("bold")
+      .setWrap(true)
+      .setVerticalAlignment("middle");
+    for (let i = 0; i < missing.length; i++) {
+      sheet.setColumnWidth(startCol + i, 210);
+    }
   }
   return sheet;
 }
@@ -512,11 +540,37 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
   fp.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
   fp.editAsText().setFontFamily(FONT_FAMILY).setFontSize(8.5).setForegroundColor("#666666");
 
-  // Save and export as PDF
+  // Save and export as PDF (+ Microsoft Word .docx)
   doc.saveAndClose();
-  const docFile = DriveApp.getFileById(doc.getId());
+  const docId = doc.getId();
+  const docFile = DriveApp.getFileById(docId);
   const pdfBlob = docFile.getAs(MimeType.PDF).setName(docTitle + ".pdf");
   const pdfFile = folder.createFile(pdfBlob);
+
+  let docxFile = null;
+  let docxUrl = "";
+  if (CONFIG.SAVE_WORD_FILE) {
+    const exportUrl =
+      "https://docs.google.com/document/d/" + docId + "/export?format=docx";
+    const resp = UrlFetchApp.fetch(exportUrl, {
+      headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken() },
+      muteHttpExceptions: true
+    });
+    if (resp.getResponseCode() === 200) {
+      const docxBlob = resp
+        .getBlob()
+        .setContentType(
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        )
+        .setName(docTitle + ".docx");
+      docxFile = folder.createFile(docxBlob);
+      docxUrl = docxFile.getUrl();
+    } else {
+      Logger.log(
+        "DOCX export failed (" + resp.getResponseCode() + "): " + resp.getContentText().slice(0, 300)
+      );
+    }
+  }
 
   if (CONFIG.KEEP_GOOGLE_DOC) {
     docFile.moveTo(folder);
@@ -526,7 +580,9 @@ function generateReportPdf_(folder, submissionId, data, attachments) {
 
   return {
     pdfFile: pdfFile,
-    pdfUrl: pdfFile.getUrl()
+    pdfUrl: pdfFile.getUrl(),
+    docxFile: docxFile,
+    docxUrl: docxUrl
   };
 }
 

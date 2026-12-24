@@ -943,6 +943,11 @@
         `<a class="btn btn-primary" href="${escapeHtml(result.pdfUrl)}" target="_blank" rel="noopener">📄 आधिकारिक PDF रिपोर्ट खोलें</a>`
       );
     }
+    if (result.docxUrl) {
+      links.push(
+        `<a class="btn btn-outline" href="${escapeHtml(result.docxUrl)}" target="_blank" rel="noopener">📝 Word फ़ाइल (.docx) खोलें</a>`
+      );
+    }
     if (result.folderUrl) {
       links.push(
         `<a class="btn btn-outline" href="${escapeHtml(result.folderUrl)}" target="_blank" rel="noopener">📁 Google Drive फ़ोल्डर देखें</a>`
