@@ -41,44 +41,48 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Header */
+/* Header — full-width navy bar with Samagra Shiksha logo flush to right corner, matching header height */
 .site-header {
+  width: 100%;
   background: linear-gradient(135deg, #14365d 0%, #1d4e89 100%);
   color: #fff;
-  padding: 22px 16px;
+  padding: 0;
   border-bottom: 4px solid #d49428;
 }
 
 .header-inner {
-  max-width: 960px;
-  margin: 0 auto;
+  width: 100%;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: space-between;
-  gap: 20px;
+  min-height: 92px;
 }
 
 .header-text {
   flex: 1;
+  padding: 18px 24px 18px max(24px, calc((100% - 960px) / 2 + 16px));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   text-align: left;
+  min-width: 0;
 }
 
 .header-logo-wrap {
   flex-shrink: 0;
   background: #ffffff;
-  border-radius: 10px;
-  padding: 8px 14px;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.16);
+  padding: 10px 22px;
   display: flex;
   align-items: center;
   justify-content: center;
+  border-left: 3px solid #d49428;
 }
 
 .header-logo {
   display: block;
-  height: 58px;
+  height: 66px;
   width: auto;
-  max-width: 190px;
+  max-width: 210px;
   object-fit: contain;
 }
 
@@ -938,16 +942,24 @@ textarea {
 @media (max-width: 700px) {
   .header-inner {
     flex-direction: column-reverse;
-    text-align: center;
-    gap: 14px;
+    min-height: auto;
   }
 
   .header-text {
+    padding: 14px 16px;
     text-align: center;
   }
 
+  .header-logo-wrap {
+    width: 100%;
+    padding: 8px 16px;
+    border-left: none;
+    border-bottom: 2px solid #d49428;
+  }
+
   .header-logo {
-    height: 48px;
+    height: 44px;
+    max-width: 170px;
   }
 
   .form-section {
